@@ -1475,7 +1475,7 @@
 
       <section class="panel" id="resultPanel" hidden>
         <div id="rankBig">A</div>
-        <div id="clearMsg">GROOVE クリア！</div>
+        <div id="clearMsg">クリア率 --%</div>
         <div id="resultSpeed">1.0倍でプレイ</div>
         <div class="resultGrid">
           <div class="cell"><div class="k">SCORE</div><div class="v" id="rScore">0</div></div>
@@ -1518,7 +1518,8 @@
 var $ = function(id){ return document.getElementById(id); };
 var BPM = 158, BEAT = 60 / BPM;
 var TRAVEL = 1.55;               // seconds a note is visible before the line
-var W_PERFECT = 0.085, W_GREAT = 0.17, W_GOOD = 0.26;
+var W_PERFECT = 0.13, W_GREAT = 0.25, W_GOOD = 0.40; // YouTube / chart notes
+var DW_PERFECT = 0.18, DW_GREAT = 0.32, DW_GOOD = 0.50; // file mode: notes from the dancer's skeleton
 var DEMO_BEATS = 128;            // 32 bars ≈ 48.6 s
 var DEMO_LEN = DEMO_BEATS * BEAT;
 
@@ -1973,10 +1974,10 @@ function showJudge(text, cls){
   judgePop.className = "show " + cls;
 }
 function applyJudge(kind, note){
-  if (kind === "perfect"){ G.counts.perfect++; G.score += 1000; G.groove += 2.2; G.combo++; showJudge("PERFECT", "perfect"); }
-  else if (kind === "great"){ G.counts.great++; G.score += 700; G.groove += 1.4; G.combo++; showJudge("GREAT", "great"); }
-  else if (kind === "good"){ G.counts.good++; G.score += 300; G.groove += 0.5; G.combo++; showJudge("GOOD", "good"); }
-  else { G.counts.miss++; G.groove -= 4; G.combo = 0; showJudge("MISS", "miss"); }
+  if (kind === "perfect"){ G.counts.perfect++; G.score += 1000; G.groove += 3.2; G.combo++; showJudge("PERFECT", "perfect"); }
+  else if (kind === "great"){ G.counts.great++; G.score += 700; G.groove += 2.2; G.combo++; showJudge("GREAT", "great"); }
+  else if (kind === "good"){ G.counts.good++; G.score += 300; G.groove += 1.2; G.combo++; showJudge("GOOD", "good"); }
+  else { G.counts.miss++; G.groove -= 1.5; G.combo = 0; showJudge("MISS", "miss"); }
   if (G.combo > G.maxCombo) G.maxCombo = G.combo;
   if (note && note.el){ note.el.classList.add(kind === "miss" ? "missed" : "hitDone"); }
   updateStats();
@@ -2165,7 +2166,7 @@ function doMoveInput(input, isFront){
     var n = G.notes[i];
     if (n.judged) continue;
     var dt = now - (n.t + off);
-    var win = n.win || W_GOOD; // dancer-derived notes carry their own ±0.35s window
+    var win = n.win || W_GOOD; // dancer-derived notes carry their own ±0.50s window
     if (dt > win) continue;
     if (dt < -win) break;
     var a = Math.abs(dt);
@@ -2193,8 +2194,8 @@ function doMoveInput(input, isFront){
     showJudge("前 PERFECT!", "perfect");
     return;
   }
-  if (bestAbs <= W_PERFECT) applyJudge("perfect", best);
-  else if (bestAbs <= W_GREAT) applyJudge("great", best);
+  if (bestAbs <= (best.win ? DW_PERFECT : W_PERFECT)) applyJudge("perfect", best);
+  else if (bestAbs <= (best.win ? DW_GREAT : W_GREAT)) applyJudge("great", best);
   else applyJudge("good", best);
 }
 function doStep(source){
@@ -2812,12 +2813,15 @@ function finishGame(){
   exitPlayingLayout();
   $("stopBtn").style.display = "none";
   $("countOverlay").style.display = "none";
-  var totalNotes = Math.max(1, G.notes.length);
-  var ratio = G.score / (totalNotes * 1000);
-  var rank = ratio >= 0.9 ? "S" : ratio >= 0.75 ? "A" : ratio >= 0.55 ? "B" : ratio >= 0.35 ? "C" : "D";
-  var g = Math.max(0, Math.min(100, Math.round(G.groove)));
+  /* クリア率 = how well the moves that were actually judged were hit,
+     weighted like the score (PERFECT 100% / GREAT 70% / GOOD 30% /
+     MISS 0%). Notes still in the look-ahead when the song ended are
+     not counted. Rank in 20% steps: S 80+ / A 60+ / B 40+ / C 20+ / D. */
+  var judgedN = G.counts.perfect + G.counts.great + G.counts.good + G.counts.miss;
+  var clearRate = judgedN ? Math.round((G.counts.perfect * 100 + G.counts.great * 70 + G.counts.good * 30) / judgedN) : -1;
+  var rank = clearRate < 0 ? "—" : clearRate >= 80 ? "S" : clearRate >= 60 ? "A" : clearRate >= 40 ? "B" : clearRate >= 20 ? "C" : "D";
   $("rankBig").textContent = rank;
-  $("clearMsg").textContent = g >= 70 ? "GROOVE " + g + "% — クリア！" : "GROOVE " + g + "% — クリアは70%";
+  $("clearMsg").textContent = clearRate < 0 ? "クリア率 --%（判定された動作がありませんでした）" : "クリア率 " + clearRate + "%（" + judgedN + "動作中）";
   $("rScore").textContent = G.score.toLocaleString("ja-JP");
   $("rCombo").textContent = G.maxCombo;
   $("rPerfect").textContent = G.counts.perfect;
@@ -3856,17 +3860,17 @@ function frontArm(pts, side){ // wrist pushed toward the camera (z) with the arm
 function stepHit(pts, side){ // ankle moved outward or downward from the neutral baseline
   if (!poseBase) return false;
   var an = pts[side === "R" ? LM.RAN : LM.LAN], base = side === "R" ? poseBase.rAn : poseBase.lAn;
-  if (!an || an.v < 0.4) return false;
-  var out = side === "R" ? (an.x - base.x > 0.055) : (base.x - an.x > 0.055);
-  return out || (an.y - base.y > 0.04);
+  if (!an || an.v < 0.35) return false;
+  var out = side === "R" ? (an.x - base.x > 0.04) : (base.x - an.x > 0.04);
+  return out || (an.y - base.y > 0.03);
 }
 function jumpHit(){ // hip centre (or nose) rose quickly in a short window
   if (poseHipHist.length < 3) return false;
   var last = poseHipHist[poseHipHist.length - 1];
   for (var i = poseHipHist.length - 1; i >= 0; i--){
     var dt = last.t - poseHipHist[i].t;
-    if (dt > 420) break;
-    if (dt > 90 && poseHipHist[i].y - last.y > 0.045) return true;
+    if (dt > 500) break;
+    if (dt > 80 && poseHipHist[i].y - last.y > 0.035) return true;
   }
   return false;
 }
@@ -3876,27 +3880,34 @@ function checkPose(move, pts){
   if (!pts) return null;
   var nose = pts[LM.NOSE], lsh = pts[LM.LSH], rsh = pts[LM.RSH];
   var lwr = pts[LM.LWR], rwr = pts[LM.RWR];
-  if (!lsh || !rsh || !lwr || !rwr || lwr.v < 0.35 || rwr.v < 0.35) return null;
-  var rUp = rwr.y < rsh.y - 0.02, lUp = lwr.y < lsh.y - 0.02;
+  if (!lsh || !rsh || !lwr || !rwr || lwr.v < 0.3 || rwr.v < 0.3) return null;
+  /* looser conditions, measured in the player's torso length (shoulder
+     centre → hip centre) so distance from the camera does not matter */
+  var tl = 0.2, lh0 = pts[LM.LHP], rh0 = pts[LM.RHP];
+  if (lh0 && rh0 && lh0.v >= 0.3 && rh0.v >= 0.3){
+    var tdx = (lh0.x + rh0.x - lsh.x - rsh.x) / 2, tdy = (lh0.y + rh0.y - lsh.y - rsh.y) / 2;
+    tl = Math.max(0.06, Math.sqrt(tdx * tdx + tdy * tdy));
+  }
+  var rUp = rwr.y < rsh.y + 0.08 * tl, lUp = lwr.y < lsh.y + 0.08 * tl; // wrist at about shoulder height or above
   switch (move){
     case "RH": case "POINT_R": case "WAVE_R": return rUp ? [LM.RWR, LM.REL, LM.RSH] : null;
     case "LH": case "POINT_L": case "WAVE_L": return lUp ? [LM.LWR, LM.LEL, LM.LSH] : null;
     case "BH": return (rUp && lUp) ? [LM.RWR, LM.LWR, LM.RSH, LM.LSH] : null;
     case "HEART": {
       if (!nose || nose.v < 0.3) return null;
-      var aboveHead = rwr.y < nose.y && lwr.y < nose.y;
-      return (aboveHead && dist2d(rwr, lwr) < 0.16) ? [LM.RWR, LM.LWR, LM.NOSE] : null;
+      var aboveHead = rwr.y < nose.y + 0.1 * tl && lwr.y < nose.y + 0.1 * tl; // around face height or above
+      return (aboveHead && dist2d(rwr, lwr) < 1.1 * tl) ? [LM.RWR, LM.LWR, LM.NOSE] : null;
     }
     case "CROSS": {
       var lhp = pts[LM.LHP], rhp = pts[LM.RHP]; if (!lhp || !rhp) return null;
-      var chestTop = Math.min(lsh.y, rsh.y) - 0.06, chestBot = Math.max(lhp.y, rhp.y) - 0.04;
+      var chestTop = Math.min(lsh.y, rsh.y) - 0.35 * tl, chestBot = Math.max(lhp.y, rhp.y) - 0.05 * tl;
       var atChest = rwr.y > chestTop && rwr.y < chestBot && lwr.y > chestTop && lwr.y < chestBot;
       /* in mirrored screen coords a real cross reads as: the player's
          right wrist sits on the screen-LEFT of their left wrist */
-      return (atChest && rwr.x < lwr.x) ? [LM.RWR, LM.LWR, LM.RSH, LM.LSH] : null;
+      return (atChest && rwr.x < lwr.x + 0.08 * tl) ? [LM.RWR, LM.LWR, LM.RSH, LM.LSH] : null; // crossed, or wrists nearly touching
     }
     case "OPEN": {
-      var openR = rwr.x > rsh.x + 0.06, openL = lwr.x < lsh.x - 0.06;
+      var openR = rwr.x > rsh.x + 0.2 * tl, openL = lwr.x < lsh.x - 0.2 * tl;
       return (openR && openL) ? [LM.RWR, LM.LWR, LM.RSH, LM.LSH] : null;
     }
     case "RFP": return frontArm(pts, "R") ? [LM.RWR, LM.REL, LM.RSH] : null;
@@ -3919,7 +3930,7 @@ function tryPoseJudgement(){
     var n = G.notes[i];
     if (n.judged) continue;
     var dt = now - (n.t + off);
-    var win = n.win || W_GOOD; // dancer-derived notes: ±0.35s window (spec)
+    var win = n.win || W_GOOD; // dancer-derived notes: ±0.50s window
     if (dt < -win) break;
     if (dt > win) continue;
     var parts = checkPose(n.move, posePts);
@@ -3932,9 +3943,9 @@ function tryPoseJudgement(){
     var dw = $("dollWrap");
     if (dw){ dw.classList.remove("beat"); void dw.offsetWidth; dw.classList.add("beat"); }
     var adt = Math.abs(dt);
-    if (n.win){ // dancer-derived note tiers inside its ±0.35s window
-      if (adt <= 0.12) applyJudge("perfect", n);
-      else if (adt <= 0.22) applyJudge("great", n);
+    if (n.win){ // dancer-derived note tiers inside its ±0.50s window
+      if (adt <= DW_PERFECT) applyJudge("perfect", n);
+      else if (adt <= DW_GREAT) applyJudge("great", n);
       else applyJudge("good", n);
     }
     else if (adt <= W_PERFECT) applyJudge("perfect", n);
@@ -4091,6 +4102,155 @@ function setDancerChip(txt){
    dancer side is throttled to ~10 sends/sec; the camera side keeps
    ~17/sec alone and ~11/sec while sharing. ---- */
 var schedTimer = null, schedAlt = 0;
+/* ================= look-ahead dancer analysis =================
+   A second, invisible, muted copy of the same clip (aheadVideo) runs
+   AHEAD_VT seconds of video time in front of the one on screen. The
+   dancer skeleton is extracted from THAT copy, so every move note is
+   created ~3 s before the dancer does it and scrolls down the lane
+   (TRAVEL 1.55 s) like a normal chart. Each result is buffered with
+   its video time; the skeleton overlay, the zoom and the match meter
+   read the buffered pose for the time the player is SEEING
+   (dancerPresent), so the yellow bones line up with the picture
+   instead of trailing behind it. At the very start the copy runs at
+   double speed until it is 3 s ahead. If the copy cannot play, the
+   old path (analyse the visible video, notes on the spot) is used. */
+var AHEAD_VT = 3.0;
+var aheadVideo = document.createElement("video");
+aheadVideo.muted = true; aheadVideo.defaultMuted = true; aheadVideo.playsInline = true;
+aheadVideo.setAttribute("playsinline", ""); aheadVideo.setAttribute("muted", ""); aheadVideo.setAttribute("aria-hidden", "true");
+aheadVideo.preload = "auto";
+/* kept inside the video panel, directly UNDER the visible video (which
+   is opaque, background #000): browsers keep decoding it because it is
+   on screen, but the player never sees it */
+aheadVideo.style.cssText = "position:absolute;left:0;top:0;width:96px;height:54px;pointer-events:none;";
+(function(){ var holder = refVideo && refVideo.parentNode; if (holder) holder.insertBefore(aheadVideo, refVideo); else document.body.appendChild(aheadVideo); })();
+var aheadBroken = false, aheadSrcFor = "", aheadSeekTo = null, aheadSeekFails = 0;
+aheadVideo.addEventListener("error", function(){ if (aheadVideo.getAttribute("src")) aheadBroken = true; });
+var dancerBuf = [];          // {vt, p} — p null when no usable dancer in that frame
+var dancerSendAhead = false; // the frame in flight came from aheadVideo
+function aheadOn(){ return !aheadBroken && G.mode === "video" && (G.phase === "play" || G.phase === "count"); }
+function aheadSync(){
+  if (!aheadOn() || !refVideo || !refVideo.getAttribute("src")){
+    if (!aheadVideo.paused) try { aheadVideo.pause(); } catch(e){}
+    return;
+  }
+  var src = refVideo.currentSrc || refVideo.src;
+  if (src && aheadSrcFor !== src){ aheadSrcFor = src; aheadVideo.src = src; try { aheadVideo.load(); } catch(e){} }
+  if (refVideo.paused || refVideo.ended){ if (!aheadVideo.paused) try { aheadVideo.pause(); } catch(e){} return; }
+  if (aheadVideo.readyState < 1) return;
+  var rate = refVideo.playbackRate || 1;
+  var dur = aheadVideo.duration || refVideo.duration || 0;
+  var target = refVideo.currentTime + AHEAD_VT;
+  if (dur && target >= dur - 0.05){ // nothing left to look ahead at: let it run out
+    if (aheadVideo.ended || aheadVideo.currentTime >= dur - 0.05) return;
+  }
+  var lead = aheadVideo.currentTime - refVideo.currentTime;
+  if (aheadVideo.seeking) return;
+  /* a jump that did not land (a server without range requests can
+     only restart from 0): give up on look-ahead, use the old path */
+  if (aheadSeekTo !== null){
+    if (Math.abs(aheadVideo.currentTime - aheadSeekTo) > 1.0){ if (++aheadSeekFails >= 2){ aheadBroken = true; try { aheadVideo.pause(); } catch(e){} return; } }
+    else aheadSeekFails = 0;
+    aheadSeekTo = null;
+  }
+  if (lead < -3 || lead > AHEAD_VT + 1.5){
+    /* far off (a restart, a long stall): jump to "now"; catch-up does the rest */
+    aheadSeekTo = Math.max(0, refVideo.currentTime);
+    try { aheadVideo.currentTime = aheadSeekTo; } catch(e){ aheadBroken = true; }
+    dancerPrev = null; dancerHipHist = [];
+    return;
+  }
+  /* behind or short of the lead: run faster (3x when behind the
+     screen, 2x while building the lead); a little over: slow down */
+  var want = lead < 0 ? rate * 3 : lead < AHEAD_VT - 0.15 ? rate * 2 : (lead > AHEAD_VT + 0.25 ? rate * 0.5 : rate);
+  if (Math.abs(aheadVideo.playbackRate - want) > 0.01){ try { aheadVideo.playbackRate = want; } catch(e){} }
+  if (aheadVideo.paused){
+    var pr = null;
+    try { pr = aheadVideo.play(); } catch(e){ aheadBroken = true; }
+    if (pr && pr.catch) pr.catch(function(){ aheadBroken = true; });
+  }
+}
+function aheadReady(){
+  return aheadOn() && aheadVideo.readyState >= 2 && !aheadVideo.paused && !aheadVideo.seeking && !aheadVideo.ended;
+}
+/* the pose on screen: the newest buffered result at or before the
+   visible video time (within 0.5 s), drawn once per new pose */
+var dancerShownRef = null;
+function dancerPresent(){
+  if (G.mode !== "video" || (G.phase !== "play" && G.phase !== "count") || !refVideo) return;
+  var cur = refVideo.currentTime || 0, best = null;
+  for (var i = 0; i < dancerBuf.length; i++){
+    var e = dancerBuf[i];
+    if (e.vt <= cur + 0.04 && (!best || e.vt >= best.vt)) best = e;
+  }
+  /* drop what is safely in the past */
+  while (dancerBuf.length > 1 && dancerBuf[0].vt < cur - 1.5) dancerBuf.shift();
+  if (!best || cur - best.vt > 0.5) return;
+  if (!best.p){ if (dancerShownRef !== best){ dancerShownRef = best; markDancerAbsent(); } return; }
+  if (dancerShownRef === best) return;
+  dancerShownRef = best;
+  dancerPts = best.p;
+  dancerLastSeen = performance.now();
+  if (dancerModeState === "live") setDancerChip("ダンサー骨格：判定中（動画から抽出）");
+  else setDancerChip("ダンサー骨格：検出OK");
+  drawDancerSkeleton();
+  computeMatch();
+}
+/* ---- dancer crop: the built-in clips show a SMALL dancer in a wide
+   room, often side-on — the light model misses her on the full frame
+   (恋ダンス: almost nothing found in its first ~10 s). The model is fed
+   a crop around where she was last found (or the middle of the frame),
+   scaled up, and the landmarks are mapped back to full-frame
+   coordinates. The crop only moves when she has clearly moved, so the
+   model's own smoothing is not disturbed every frame. ---- */
+var dCropCv = document.createElement("canvas"), dCropCtx = null;
+var dCrop = null;          // current crop in video px {x,y,w,h}
+var dCropSent = null;      // crop of the frame in flight, normalised {x,y,w,h}
+var dCropBox = null, dCropBoxAt = 0; // last dancer box, normalised full-frame
+function dancerCropRect(vw, vh){
+  var want;
+  if (dCropBox && performance.now() - dCropBoxAt < 1500){
+    var bw = (dCropBox.x1 - dCropBox.x0) * vw, bh = (dCropBox.y1 - dCropBox.y0) * vh;
+    var cx = (dCropBox.x0 + dCropBox.x1) / 2 * vw, cy = (dCropBox.y0 + dCropBox.y1) / 2 * vh;
+    var h = Math.min(vh, Math.max(bh * 1.9, vh * 0.45));
+    var w = Math.min(vw, Math.max(bw * 2.2, h * 0.9));
+    want = { x: cx - w / 2, y: cy - h / 2, w: w, h: h };
+  } else {
+    var w0 = Math.min(vw, vh * 1.25);
+    want = { x: (vw - w0) / 2, y: 0, w: w0, h: vh };
+  }
+  want.x = Math.max(0, Math.min(vw - want.w, want.x));
+  want.y = Math.max(0, Math.min(vh - want.h, want.y));
+  if (!dCrop) { dCrop = want; return dCrop; }
+  var moved = Math.abs((want.x + want.w / 2) - (dCrop.x + dCrop.w / 2)) > dCrop.w * 0.12 ||
+              Math.abs((want.y + want.h / 2) - (dCrop.y + dCrop.h / 2)) > dCrop.h * 0.12 ||
+              Math.abs(want.w - dCrop.w) > dCrop.w * 0.2;
+  if (moved) dCrop = want;
+  return dCrop;
+}
+function dancerCropFrame(v){
+  var vw = v.videoWidth, vh = v.videoHeight;
+  if (!vw || !vh){ dCropSent = null; return v; }
+  try {
+    var c = dancerCropRect(vw, vh);
+    var sc = Math.min(1.6, 512 / Math.max(c.w, c.h));
+    var cw = Math.max(16, Math.round(c.w * sc)), ch = Math.max(16, Math.round(c.h * sc));
+    if (dCropCv.width !== cw || dCropCv.height !== ch){ dCropCv.width = cw; dCropCv.height = ch; }
+    if (!dCropCtx) dCropCtx = dCropCv.getContext("2d");
+    dCropCtx.drawImage(v, c.x, c.y, c.w, c.h, 0, 0, cw, ch);
+    dCropSent = { x: c.x / vw, y: c.y / vh, w: c.w / vw, h: c.h / vh };
+    return dCropCv;
+  } catch(e){ dCropSent = null; return v; }
+}
+function dancerUncrop(lms){
+  var c = dCropSent; if (!c) return lms;
+  var out = [];
+  for (var i = 0; i < lms.length; i++){
+    var l = lms[i];
+    out.push({ x: c.x + l.x * c.w, y: c.y + l.y * c.h, z: (l.z || 0) * c.w, visibility: l.visibility });
+  }
+  return out;
+}
 function dancerWanted(){
   return !!dancerPose && dancerInitDone && !dancerFailed && G.mode === "video" &&
     (G.phase === "play" || G.phase === "count") &&
@@ -4118,6 +4278,7 @@ function schedTick(){
     dancerPose = null; dancerInitDone = false; dancerBusy = false; dancerSendSeq++;
     dancerFail("ダンサー骨格の推論が応答しません");
   }
+  try { aheadSync(); } catch(e){ aheadBroken = true; }
   var wantCam = camOn && !!poseDetector && poseInitDone && !poseFailed;
   var wantDan = dancerWanted();
   if (!wantCam && !wantDan) return;
@@ -4155,10 +4316,18 @@ function sendCamPose(){
 function sendDancerPose(){
   var nowMs = performance.now();
   if (dancerBusy || nowMs - dancerLastSend < 100 || nowMs < dancerCooldownUntil) return false; // ≈10 sends/sec
+  if (aheadBroken === false && G.mode === "video" && !aheadReady()) return false;
   dancerBusy = true; dancerLastSend = nowMs; dancerSendStartedAt = nowMs;
-  dancerSendVt = refVideo.currentTime || 0; // the video time of the frame being analysed
+  var srcV = refVideo;
+  if (!aheadBroken){
+    if (!aheadReady()){ dancerBusy = false; return false; } // the look-ahead copy is seeking / buffering
+    srcV = aheadVideo;
+  }
+  dancerSendAhead = srcV === aheadVideo;
+  dancerSendVt = srcV.currentTime || 0; // the video time of the frame being analysed
+  var img = dancerCropFrame(srcV);
   var seq = ++dancerSendSeq, det = dancerPose, p;
-  try { p = det.send({ image: refVideo }); } catch(e){ dancerBusy = false; dancerFail("ダンサー骨格の実行に失敗"); return false; }
+  try { p = det.send({ image: img }); } catch(e){ dancerBusy = false; dancerFail("ダンサー骨格の実行に失敗"); return false; }
   var settle = function(){
     if (seq !== dancerSendSeq) return;
     dancerBusy = false;
@@ -4255,21 +4424,34 @@ function markDancerAbsent(){
   if (dancerModeState === "live") setDancerChip("判定なし（ダンサーが映っていません）");
 }
 function onDancerResults(res){
-  if (!res || !res.poseLandmarks || !res.poseLandmarks.length){ markDancerAbsent(); return; }
-  var p = res.poseLandmarks;
-  var lsh = p[LM.LSH], rsh = p[LM.RSH];
-  if (!lsh || !rsh || (typeof lsh.visibility === "number" && lsh.visibility < 0.4) || (typeof rsh.visibility === "number" && rsh.visibility < 0.4)){ markDancerAbsent(); return; }
-  var swx = lsh.x - rsh.x, swy = lsh.y - rsh.y;
-  if (Math.sqrt(swx * swx + swy * swy) < 0.05){ markDancerAbsent(); return; } // too small / unstable to trust
-  dancerPts = p;
-  dancerLastSeen = performance.now();
+  /* results are BUFFERED by the video time of the analysed frame
+     (ahead of the screen when the look-ahead copy is running);
+     dancerPresent() shows each one when the visible video gets there */
+  var vt = dancerSendVt, p = null;
+  if (res && res.poseLandmarks && res.poseLandmarks.length){
+    var q = res.poseLandmarks, lsh = q[LM.LSH], rsh = q[LM.RSH];
+    var okSh = lsh && rsh && !((typeof lsh.visibility === "number" && lsh.visibility < 0.4) || (typeof rsh.visibility === "number" && rsh.visibility < 0.4));
+    if (okSh){
+      /* size check in the model's own (cropped) frame, then back to full-frame coords */
+      var swx = lsh.x - rsh.x, swy = lsh.y - rsh.y;
+      if (Math.sqrt(swx * swx + swy * swy) >= 0.05) p = dancerUncrop(q);
+    }
+  }
+  if (p){
+    var bx0 = 1, bx1 = 0, by0 = 1, by1 = 0;
+    for (var bi = 0; bi < p.length; bi++){
+      var bp = p[bi]; if (!bp || (typeof bp.visibility === "number" && bp.visibility < 0.4)) continue;
+      if (bp.x < bx0) bx0 = bp.x; if (bp.x > bx1) bx1 = bp.x; if (bp.y < by0) by0 = bp.y; if (bp.y > by1) by1 = bp.y;
+    }
+    if (bx1 > bx0 && by1 > by0){ dCropBox = { x0: bx0, x1: bx1, y0: by0, y1: by1 }; dCropBoxAt = performance.now(); }
+  }
+  dancerBuf.push({ vt: vt, p: p });
+  if (dancerBuf.length > 200) dancerBuf.shift();
+  if (!dancerSendAhead) try { dancerPresent(); } catch(e){}
+  if (!p) return;
   dancerEverResult = true;
   if ((dancerModeState === "pending" || dancerModeState === "none") && (G.phase === "play" || G.phase === "count")) goDancerLive();
-  if (dancerModeState === "live") setDancerChip("ダンサー骨格：判定中（動画から抽出）");
-  else setDancerChip("ダンサー骨格：検出OK");
-  drawDancerSkeleton();
   if (G.phase === "play" && dancerModeState === "live") detectDancerEvents(p);
-  computeMatch();
 }
 function drawDancerSkeleton(){
   var cv = $("dancerCanvas"); if (!cv) return;
@@ -4359,6 +4541,7 @@ function dZoomApply(){
 }
 function dZoomTick(t){
   dZoom.raf = requestAnimationFrame(dZoomTick);
+  try { dancerPresent(); } catch(e){}
   var playing = G.phase === "count" || G.phase === "play";
   if (!playing){ dZoom.ts = 1; dZoom.ttx = 0; dZoom.tty = 0; }
   else dZoomTarget();
@@ -4376,6 +4559,27 @@ $("dZoomBtn").addEventListener("click", function(e){
   dZoomSyncBtn();
 });
 dZoomSyncBtn();
+/* load the dancer skeleton model while the player is still on the
+   setup screen, so the first seconds of a built-in clip are judged too */
+setTimeout(function(){ try { if (G.mode === "video") prepareDancerPose(); } catch(e){} }, 1500);
+/* …and run it once on a blank frame: the first inference of a fresh
+   model is many times slower than the rest (graph warm-up). Doing it
+   here keeps that pause off the first seconds of play. */
+(function warmDancer(tries){
+  setTimeout(function(){
+    try {
+      if (G.phase === "play" || G.phase === "count") return;
+      if (!dancerPose || !dancerInitDone){ if (tries < 40) warmDancer(tries + 1); return; }
+      if (dancerBusy) return;
+      var wc = document.createElement("canvas"); wc.width = 256; wc.height = 256;
+      var wx = wc.getContext("2d"); wx.fillStyle = "#777"; wx.fillRect(0, 0, 256, 256);
+      dancerBusy = true; dancerSendStartedAt = 0; dCropSent = null; dancerSendVt = -100;
+      var seq = ++dancerSendSeq, pr = dancerPose.send({ image: wc });
+      var done = function(){ if (seq === dancerSendSeq) dancerBusy = false; dancerBuf = []; };
+      if (pr && pr.then) pr.then(done, done); else done();
+    } catch(e){ dancerBusy = false; }
+  }, tries ? 500 : 2500);
+})(0);
 
 /* Movement-event detection on the dancer's skeleton. The dancer faces
    the camera, so their anatomical LEFT side appears on the viewer's
@@ -4384,28 +4588,48 @@ dZoomSyncBtn();
    fires on the rising edge of a pose condition, at most one note per
    0.4s of video time, stamped with the analysed frame's video time. */
 function detectDancerEvents(p){
+  /* Move notes from the dancer's skeleton, about one every 0.5 s while
+     she dances:
+     - a NEW pose (rising edge: hand up, both up, heart, cross, step out,
+       jump) makes a note at once (min 0.4 s apart);
+     - if 0.5 s pass without one, the slot is filled from what she is
+       doing: a pose she is holding, otherwise the limb that moved most
+       since the last note (hand → 右手/左手/両手, foot → 右足/左足).
+       Standing still makes no note.
+     All distances are in TORSO LENGTHS (shoulder centre → hip centre),
+     so a small dancer far from the camera triggers the same moves as a
+     big one close to it. Screen-right limbs map to the player's RIGHT
+     (the player mirrors what they see), as before. */
   var vt = dancerSendVt;
   var nose = p[LM.NOSE], sSR = p[LM.LSH], sSL = p[LM.RSH], wSR = p[LM.LWR], wSL = p[LM.RWR];
-  if (!nose || !sSR || !sSL || !wSR || !wSL || !p[LM.LHP] || !p[LM.RHP]) return;
-  var hipY = (p[LM.LHP].y + p[LM.RHP].y) / 2;
-  dancerHipHist.push({ vt: vt, y: hipY });
+  var hR = p[LM.LHP], hL = p[LM.RHP], aR = p[LM.LAN], aL = p[LM.RAN];
+  if (!nose || !sSR || !sSL || !wSR || !wSL || !hR || !hL || !aR || !aL) return;
+  var shx = (sSR.x + sSL.x) / 2, shy = (sSR.y + sSL.y) / 2, hpx = (hR.x + hL.x) / 2, hipY = (hR.y + hL.y) / 2;
+  var L = Math.sqrt((hpx - shx) * (hpx - shx) + (hipY - shy) * (hipY - shy));
+  if (L < 0.02) return;
+  dancerHipHist.push({ vt: vt, y: hipY / L });
   while (dancerHipHist.length && vt - dancerHipHist[0].vt > 0.5) dancerHipHist.shift();
   var jump = false;
   for (var i = 0; i < dancerHipHist.length; i++){
-    if (vt - dancerHipHist[i].vt > 0.12 && dancerHipHist[i].y - hipY > 0.045){ jump = true; break; }
+    if (vt - dancerHipHist[i].vt > 0.12 && dancerHipHist[i].y - hipY / L > 0.22){ jump = true; break; }
   }
-  var upR = wSR.y < sSR.y - 0.02;   // screen-right wrist above its shoulder
-  var upL = wSL.y < sSL.y - 0.02;   // screen-left wrist above its shoulder
-  var chestTop = Math.min(sSR.y, sSL.y) - 0.05, chestBot = Math.max(p[LM.LHP].y, p[LM.RHP].y) - 0.03;
-  var cross = wSR.y > chestTop && wSR.y < chestBot && wSL.y > chestTop && wSL.y < chestBot && wSR.x < wSL.x - 0.01;
-  var outR = p[LM.LAN].x > p[LM.LHP].x + 0.055; // screen-right ankle kicked out
-  var outL = p[LM.RAN].x < p[LM.RHP].x - 0.055; // screen-left ankle kicked out
+  var upR = wSR.y < sSR.y - 0.1 * L;   // screen-right wrist above its shoulder
+  var upL = wSL.y < sSL.y - 0.1 * L;   // screen-left wrist above its shoulder
+  var chestTop = Math.min(sSR.y, sSL.y) - 0.25 * L, chestBot = Math.max(hR.y, hL.y) - 0.15 * L;
+  var cross = wSR.y > chestTop && wSR.y < chestBot && wSL.y > chestTop && wSL.y < chestBot && wSR.x < wSL.x - 0.05 * L;
+  var outR = aR.x > hR.x + 0.27 * L; // screen-right ankle kicked out
+  var outL = aL.x < hL.x - 0.27 * L; // screen-left ankle kicked out
   var wdx = wSR.x - wSL.x, wdy = wSR.y - wSL.y;
-  var heart = upR && upL && wSR.y < nose.y && wSL.y < nose.y && Math.sqrt(wdx * wdx + wdy * wdy) < 0.18;
+  var heart = upR && upL && wSR.y < nose.y && wSL.y < nose.y && Math.sqrt(wdx * wdx + wdy * wdy) < 0.9 * L;
   var cur = { jump: jump, heart: heart, both: upR && upL, cross: cross, upR: upR, upL: upL, outR: outR, outL: outL };
   var prev = dancerPrev || {};
   dancerPrev = cur;
-  if (vt - dancerLastEventVt < 0.4) return; // one note per 0.4s of video time at most
+  /* limb positions relative to the hips, in torso lengths, for the motion fill */
+  var rel = function(q){ return { x: (q.x - hpx) / L, y: (q.y - hipY) / L }; };
+  var limbs = { wR: rel(wSR), wL: rel(wSL), aR: rel(aR), aL: rel(aL) };
+  if (!dancerSlotLimbs) dancerSlotLimbs = limbs;
+  var gap = vt - dancerLastEventVt;
+  if (gap < 0.4) return; // one note per 0.4 s of video time at most
   var mv = null;
   if (cur.jump && !prev.jump) mv = "JUMP";
   else if (cur.heart && !prev.heart) mv = "HEART";
@@ -4415,12 +4639,34 @@ function detectDancerEvents(p){
   else if (cur.upL && !prev.upL) mv = "LH";
   else if (cur.outR && !prev.outR) mv = "STEP_R";
   else if (cur.outL && !prev.outL) mv = "STEP_L";
+  if (!mv && gap >= 0.5){
+    var d = function(a, b){ var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); };
+    var s0 = dancerSlotLimbs;
+    var mWR = d(limbs.wR, s0.wR), mWL = d(limbs.wL, s0.wL), mAR = d(limbs.aR, s0.aR), mAL = d(limbs.aL, s0.aL);
+    var top = Math.max(mWR, mWL, mAR, mAL);
+    if (top >= 0.18){ // she really moved
+      if (mWR >= top * 0.6 && mWL >= top * 0.6 && Math.max(mWR, mWL) === top) mv = "BH";
+      else if (top === mWR) mv = "RH";
+      else if (top === mWL) mv = "LH";
+      else if (top === mAR) mv = "RF";
+      else mv = "LF";
+    }
+    else if (cur.heart) mv = "HEART";   // holding a pose
+    else if (cur.both) mv = "BH";
+    else if (cur.cross) mv = "CROSS";
+  }
   if (!mv) return;
   dancerLastEventVt = vt;
+  dancerSlotLimbs = limbs;
   var t = vt - effBeatOffset(); // chart time = video time − first-beat offset (same clock as everything else)
   if (t < 0.1 || t > G.duration + 1) return;
-  G.notes.push({ t: t, judged: false, el: null, move: mv, dancer: true, win: 0.35, section: "ダンサー" });
+  /* with look-ahead, a move found too late to be seen coming (the
+     double-speed catch-up at the start) is skipped instead of being
+     dropped on the line as an unavoidable MISS */
+  if (dancerSendAhead && (t + offsetSec()) - musicNow() < 0.6) return;
+  G.notes.push({ t: t, judged: false, el: null, move: mv, dancer: true, win: DW_GOOD, section: "ダンサー" });
 }
+var dancerSlotLimbs = null;
 /* ---- match meter: joint-angle similarity, dancer vs player ---- */
 function jointAngleAt(p, ai, bi, ci){ // angle at joint b, degrees (null when unusable)
   var a = p[ai], b = p[bi], c = p[ci];
@@ -4543,8 +4789,8 @@ function computeMatch(){
 /* sustained high match → GROOVE slowly recovers + a thin score trickle */
 setInterval(function(){
   if (G.phase !== "play" || dancerModeState !== "live") return;
-  if (matchPct < 75 || performance.now() - matchAt > 800) return;
-  G.groove = Math.min(100, G.groove + 0.8);
+  if (matchPct < 60 || performance.now() - matchAt > 800) return;
+  G.groove = Math.min(100, G.groove + 1.2);
   G.score += 5;
   updateStats();
 }, 500);
@@ -4560,6 +4806,8 @@ function startVideoFromStartTap(){
   }
   dancerModeState = "pending"; dancerEverResult = false; dancerPrev = null;
   dancerHipHist = []; dancerLastEventVt = -10; matchPct = -1;
+  dancerBuf = []; dancerShownRef = null; aheadBroken = false; aheadSeekTo = null; aheadSeekFails = 0; dCrop = null; dCropBox = null; dancerSlotLimbs = null;
+  try { aheadVideo.pause(); aheadVideo.playbackRate = 1; if (aheadVideo.getAttribute("src")) aheadVideo.currentTime = 0; } catch(e){}
   var mv0 = $("matchVal"); if (mv0) mv0.textContent = "--%";
   var mf0 = $("matchFill"); if (mf0) mf0.style.width = "0%";
   if (!refVideo || !refVideo.getAttribute("src")){
