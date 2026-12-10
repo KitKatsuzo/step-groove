@@ -1368,8 +1368,7 @@
         </aside>
       </div>
 
-      <label class="rotPref" id="rotPrefRow"><input type="checkbox" id="rotPref" checked /><span><b>📱 横画面で遊ぶ（おすすめ）</b><small>スマホを横に持つと、お手本動画が大きく映ります</small></span></label>
-      <button id="startBtn" type="button"><span class="startIco">▶</span>スタート</button>
+            <button id="startBtn" type="button"><span class="startIco">▶</span>スタート</button>
       <p class="rotateTip">📱 横向きにすると大きく見られます（上の「🔄 横画面にする」）</p>
 
       <div id="status" role="status"><span class="dot"></span><span id="statusText">準備OK。下の「反応テスト」を押して、ボタンが効くか先に確認してください。</span></div>
@@ -3125,15 +3124,27 @@ function loadYtVideo(id){
     else if (tries > 50){ clearInterval(iv); setStatus("YouTubeの読み込みに失敗しました。通信環境を確認して、もう一度押してください。", "err"); }
   }, 200);
 }
-$("ytLoadBtn").addEventListener("click", function(){
+function loadYtFromUrlBox(){
   var id = parseYtId($("ytUrl").value);
   if (!id){ setStatus("URLから動画IDを読み取れませんでした。youtube.com または youtu.be のURLを貼ってください。", "err"); return; }
-  if (id === SONGS.meme.ytId && currentSong !== "meme"){ setSong("meme"); return; }
-  if (id === SONGS.koi.ytId && currentSong !== "koi"){ setSong("koi"); return; }
-  if (id === SONGS.suki.ytId && currentSong !== "suki"){ setSong("suki"); return; }
-  if (id === SONGS.lilac.ytId && currentSong !== "lilac"){ setSong("lilac"); return; }
+  /* a pasted link always wins over the default built-in clip: leave the
+     video-file preset and switch to YouTube mode before loading */
+  presetActive = false; presetPendingSrc = "";
+  try { if (refVideo) refVideo.pause(); } catch(e){}
+  var pst = $("presetState"); if (pst) pst.textContent = "YouTubeのURLを使用中";
+  setMode("yt");
+  if (id === SONGS.meme.ytId){ setSong("meme"); return; }
+  if (id === SONGS.koi.ytId){ setSong("koi"); return; }
+  if (id === SONGS.suki.ytId){ setSong("suki"); return; }
+  if (id === SONGS.lilac.ytId){ setSong("lilac"); return; }
+  setActiveSongCard(null); // a pasted link is not any of the song cards
+  var tl = $("tagline"); if (tl) tl.textContent = "お手本動画に合わせて踊るDDR方式ダンスゲーム ／ 貼ったYouTube動画で遊びます";
   loadYtVideo(id);
-});
+}
+$("ytLoadBtn").addEventListener("click", loadYtFromUrlBox);
+/* pasting (or typing + Enter) loads it right away — no extra button needed */
+$("ytUrl").addEventListener("change", function(){ if (parseYtId($("ytUrl").value)) loadYtFromUrlBox(); });
+$("ytUrl").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); loadYtFromUrlBox(); } });
 $("ytPresetBtn").addEventListener("click", function(){
   setSong("koi");
 });
@@ -5047,22 +5058,16 @@ window.__sgInit = true;
     var v = document.getElementById("refVideo"), st = document.getElementById("stage");
     var setVr = function(){ if (v && st && v.videoWidth && v.videoHeight) st.style.setProperty("--vr", v.videoWidth + " / " + v.videoHeight); };
     if (v){ v.addEventListener("loadedmetadata", setVr); v.addEventListener("emptied", function(){ st && st.style.removeProperty("--vr"); }); }
-    var pref = document.getElementById("rotPref");
-    if (pref){
-      try { var saved = localStorage.getItem("sg_rotPref"); if (saved !== null) pref.checked = saved === "1"; } catch(e){}
-      pref.addEventListener("change", function(){ try { localStorage.setItem("sg_rotPref", pref.checked ? "1" : "0"); } catch(e){} });
-    }
-    /* after ▶スタート's own handler has switched to the play layout
-       (bubble phase, still inside the same tap), turn on the existing
-       「横画面にする」mode when the player chose it */
+    /* the 「横画面にする」card on the portrait play screen: turns on the
+       existing rotate mode only when the player taps it */
     document.addEventListener("click", function(ev){
-      var b = ev.target && ev.target.closest ? ev.target.closest("#startBtn, #retryBtn, #turnCtaBtn") : null;
+      var b = ev.target && ev.target.closest ? ev.target.closest("#turnCtaBtn") : null;
       if (!b) return;
       var st2 = document.getElementById("stage"), rb = document.getElementById("btnRotate");
       if (!st2 || !rb || !st2.classList.contains("playing") || st2.classList.contains("rotated")) return;
       var phonePortrait = window.innerWidth < window.innerHeight && window.innerWidth <= 900;
       if (!phonePortrait) return;
-      if (b.id === "turnCtaBtn" || (pref && pref.checked)) rb.click();
+      rb.click(); // only when the player taps the card themselves
     }, false);
   } catch(e){}
 })();
