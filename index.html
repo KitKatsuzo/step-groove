@@ -4441,22 +4441,104 @@ function jointAngles(p){ // elbows, shoulders, hips, knees — both sides
     jointAngleAt(p, LM.LHP, LM.LKN, LM.LAN), jointAngleAt(p, LM.RHP, LM.RKN, LM.RAN)
   ];
 }
+/* Match meter, stricter (rebuilt after a seated, upside-down,
+   motionless player still showed 40–80%):
+   1. only joints the model really sees count (visibility ≥ 0.6 on
+      BOTH skeletons) — guessed hips/knees of an off-screen body are
+      never compared; fewer than 4 usable joints → "--%"
+   2. the player must stand upright in the picture they see
+      (shoulders above hips, torso more vertical than horizontal)
+   3. tighter curve: 0° apart = 100%, 60° or more apart = 0%
+   4. when the dancer moves and the player does not, the meter drops
+      in proportion (motion = limb travel per second, in torso lengths) */
+var MATCH_VIS = 0.6, MATCH_ZERO_DEG = 60, MATCH_MIN_JOINTS = 4;
+var matchHist = { d: [], p: [], dRef: null, pRef: null }, matchSmooth = -1;
+function lmVis(pt){ if (!pt) return 0; if (typeof pt.v === "number") return pt.v; if (typeof pt.visibility === "number") return pt.visibility; return 1; }
+function jointAngleSeen(p, ai, bi, ci){
+  if (lmVis(p[ai]) < MATCH_VIS || lmVis(p[bi]) < MATCH_VIS || lmVis(p[ci]) < MATCH_VIS) return null;
+  return jointAngleAt(p, ai, bi, ci);
+}
+function jointAnglesSeen(p){
+  return [
+    jointAngleSeen(p, LM.LSH, LM.LEL, LM.LWR), jointAngleSeen(p, LM.RSH, LM.REL, LM.RWR),
+    jointAngleSeen(p, LM.LEL, LM.LSH, LM.LHP), jointAngleSeen(p, LM.REL, LM.RSH, LM.RHP),
+    jointAngleSeen(p, LM.LSH, LM.LHP, LM.LKN), jointAngleSeen(p, LM.RSH, LM.RHP, LM.RKN),
+    jointAngleSeen(p, LM.LHP, LM.LKN, LM.LAN), jointAngleSeen(p, LM.RHP, LM.RKN, LM.RAN)
+  ];
+}
+function torsoInfo(p){
+  var a = p[LM.LSH], b = p[LM.RSH], c = p[LM.LHP], d = p[LM.RHP];
+  if (lmVis(a) < MATCH_VIS || lmVis(b) < MATCH_VIS || lmVis(c) < MATCH_VIS || lmVis(d) < MATCH_VIS) return null;
+  var sx = (a.x + b.x) / 2, sy = (a.y + b.y) / 2, hx = (c.x + d.x) / 2, hy = (c.y + d.y) / 2;
+  var len = Math.sqrt((hx - sx) * (hx - sx) + (hy - sy) * (hy - sy));
+  if (len < 0.04) return null;
+  return { sx: sx, sy: sy, hx: hx, hy: hy, len: len };
+}
+function playerUpright(p){
+  var t = torsoInfo(p); if (!t) return false;
+  var dy = t.hy - t.sy, dx = Math.abs(t.hx - t.sx);
+  return dy > 0 && dy > dx; // shoulders above hips, torso closer to vertical
+}
+var MOTION_KEYS = [LM.LEL, LM.REL, LM.LWR, LM.RWR, LM.LKN, LM.RKN, LM.LAN, LM.RAN];
+function pushMotion(list, p, now){
+  var t = torsoInfo(p); if (!t) return;
+  var pts = [];
+  for (var i = 0; i < MOTION_KEYS.length; i++){
+    var q = p[MOTION_KEYS[i]];
+    pts.push(lmVis(q) >= MATCH_VIS ? { x: (q.x - t.hx) / t.len, y: (q.y - t.hy) / t.len } : null);
+  }
+  list.push({ t: now, pts: pts });
+  while (list.length && now - list[0].t > 2000) list.shift();
+}
+function motionRate(list){ // average limb travel per second (torso lengths)
+  if (list.length < 2) return null;
+  var dist = 0, n = 0;
+  for (var i = 1; i < list.length; i++){
+    var a = list[i - 1].pts, b = list[i].pts;
+    for (var k = 0; k < a.length; k++){
+      if (!a[k] || !b[k]) continue;
+      var dx = b[k].x - a[k].x, dy = b[k].y - a[k].y;
+      var st = Math.sqrt(dx * dx + dy * dy);
+      dist += st > 0.03 ? st : 0; n++; // ignore landmark jitter
+    }
+  }
+  var span = (list[list.length - 1].t - list[0].t) / 1000;
+  if (!n || span < 0.3) return null;
+  return (dist / n) * (list.length - 1) / span;
+}
+function showMatch(pct){
+  var mv = $("matchVal"), mf = $("matchFill");
+  if (pct < 0){ if (mv) mv.textContent = "--%"; if (mf) mf.style.width = "0%"; return; }
+  if (mv) mv.textContent = pct + "%";
+  if (mf) mf.style.width = pct + "%";
+}
 function computeMatch(){
   if (!dancerPts || !posePts) return;
-  if (performance.now() - dancerLastSeen > 800) return; // stale dancer skeleton: no meter
-  var da = jointAngles(dancerPts), pa = jointAngles(posePts);
+  var now = performance.now();
+  if (now - dancerLastSeen > 800) return; // stale dancer skeleton: no meter
+  if (dancerPts !== matchHist.dRef){ matchHist.dRef = dancerPts; pushMotion(matchHist.d, dancerPts, now); }
+  if (posePts !== matchHist.pRef){ matchHist.pRef = posePts; pushMotion(matchHist.p, posePts, now); }
+  var bad = function(){ matchPct = -1; matchSmooth = -1; matchAt = now; showMatch(-1); };
+  if (!playerUpright(posePts)) return bad();
+  var da = jointAnglesSeen(dancerPts), pa = jointAnglesSeen(posePts);
   var sum = 0, cnt = 0;
   for (var i = 0; i < da.length; i++){
     if (da[i] === null || pa[i] === null) continue;
-    var d = Math.abs(da[i] - pa[i]);
-    sum += Math.max(0, 100 - d / 1.8); // 0° apart = 100, 180° apart = 0
+    sum += Math.max(0, 100 - Math.abs(da[i] - pa[i]) * 100 / MATCH_ZERO_DEG);
     cnt++;
   }
-  if (!cnt) return;
-  matchPct = Math.round(sum / cnt);
-  matchAt = performance.now();
-  var mv = $("matchVal"); if (mv) mv.textContent = matchPct + "%";
-  var mf = $("matchFill"); if (mf) mf.style.width = matchPct + "%";
+  if (cnt < MATCH_MIN_JOINTS) return bad();
+  var pct = sum / cnt;
+  var dm = motionRate(matchHist.d), pm = motionRate(matchHist.p);
+  var dmEff = (dm === null) ? 0.3 : dm; // a dancing clip moves almost all the time
+  if (dmEff >= 0.15){ // the dancer is moving: the player has to move too
+    var r = (pm === null) ? 0 : Math.min(1, pm / (dmEff * 0.5));
+    pct *= r;
+  }
+  matchSmooth = matchSmooth < 0 ? pct : matchSmooth + (pct - matchSmooth) * 0.35;
+  matchPct = Math.round(matchSmooth);
+  matchAt = now;
+  showMatch(matchPct);
 }
 /* sustained high match → GROOVE slowly recovers + a thin score trickle */
 setInterval(function(){
