@@ -4,8 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
-    <title>STEP GROOVE 試作</title>
+    <meta name="description" content="お手本動画に合わせて踊るダンスゲーム。カメラで動きを判定します。" />
+    <meta property="og:title" content="STEP GROOVE" />
+    <meta property="og:description" content="お手本動画に合わせて踊るダンスゲーム。カメラで動きを判定します。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2317172a'/%3E%3Cpath d='M24 16 L48 32 L24 48 Z' fill='%23e6007e'/%3E%3Crect x='10' y='52' width='44' height='4' rx='2' fill='%230090d8'/%3E%3C/svg%3E" />
+    <title>STEP GROOVE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" />
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -35,6 +44,8 @@
       h1{ font-size:20px; margin:6px 0 2px; letter-spacing:.04em; }
       h1 .sub{ color:var(--accent); }
       .tagline{ font-size:12.5px; color:var(--ink-dim); margin:0 0 10px; }
+      .introGuide{ font-size:13.5px; font-weight:700; line-height:1.55; margin:2px 0 4px; }
+      .siteFoot{ font-size:11px; color:var(--ink-dim); text-align:center; line-height:1.6; margin:16px 0 0; }
 
       /* ---------- stats ---------- */
       .stats{ display:flex; gap:10px; align-items:stretch; margin-bottom:8px; }
@@ -410,8 +421,8 @@
         margin:0; padding:4px 4px max(env(safe-area-inset-bottom, 0px), 4px);
         background:var(--bg); display:flex; flex-direction:column; gap:4px; overflow:hidden;
       }
-      .app.playing h1, .app.playing .tagline, .app.playing #setupPanel, .app.playing #status,
-      .app.playing .panel, .app.playing .foot,
+      .app.playing h1, .app.playing .introGuide, .app.playing .tagline, .app.playing #setupPanel, .app.playing #status,
+      .app.playing .panel, .app.playing .foot, .app.playing .siteFoot,
       .app.playing .stats{ display:none !important; }
       .stage.playing{
         flex:1 1 auto; min-height:0; min-width:0; display:block; position:relative; padding:0;
@@ -754,7 +765,7 @@
          first, the stage (camera preview) second and START third,
          regardless of the legacy DOM order. */
       .app{ display:flex; flex-direction:column; }
-      .app > h1, .app > .tagline{ order:0; }
+      .app > h1, .app > .introGuide, .app > .tagline{ order:0; }
       #setupPanel{ order:1; margin-top:0; }
       #stage{ order:2; }
       #startBtn{ order:3; }
@@ -763,6 +774,7 @@
       #modePanel{ order:6; }
       #resultPanel{ order:7; }
       .app > details.panel, .app > .foot{ order:8; }
+      .app > .siteFoot{ order:10; }
       .app > .stats{ order:9; }
       /* on the setup screen the stage is ONLY the camera preview:
          no score strip, no lane, no video panels competing with it */
@@ -928,10 +940,288 @@
         opacity:1; pointer-events:auto;
       }
     </style>
+
+    <style>
+      /* ================= GAME LOOK (neon dance-floor) =================
+         Layered on top of the original rules: same ids/classes, so the
+         script is untouched. Always dark, like an arcade cabinet. */
+      :root{
+        --bg:#0b0820; --panel:#16123a; --panel2:#201a4f; --ink:#f5f2ff; --ink-dim:#aaa4d8;
+        --line:#3b3480; --accent:#ff2e93; --accent2:#22d3ff; --good:#2ee6a0; --warn:#ffcc33; --bad:#ff4d6d;
+        --hi:#ffe14d; --stage:#07051a; --stage2:#120d33; --lane:#0a0724;
+        --glowP:0 0 18px rgba(255,46,147,.55); --glowC:0 0 18px rgba(34,211,255,.5);
+        color-scheme:dark;
+      }
+      @media (prefers-color-scheme: light){ :root{ color-scheme:dark; } }
+      body{
+        font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+        background:
+          radial-gradient(120% 60% at 50% -10%, rgba(255,46,147,.28), transparent 60%),
+          radial-gradient(90% 50% at 100% 100%, rgba(34,211,255,.18), transparent 60%),
+          var(--bg);
+        background-attachment:fixed;
+        min-height:100dvh;
+      }
+      body::before{ /* dance-floor grid */
+        content:""; position:fixed; inset:0; pointer-events:none; z-index:-1;
+        background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+                         linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+        background-size:36px 36px;
+        mask-image:linear-gradient(180deg, transparent, #000 70%);
+        -webkit-mask-image:linear-gradient(180deg, transparent, #000 70%);
+      }
+      .app:not(.playing){ max-width:620px; padding:18px 14px 28px; }
+
+      /* ---------- header ---------- */
+      h1{
+        font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif; font-weight:400;
+        font-size:clamp(34px, 10vw, 48px); line-height:1; letter-spacing:.02em; margin:4px 0 10px;
+        color:#fff; text-shadow:0 0 22px rgba(255,255,255,.25);
+      }
+      h1 .sub{
+        background:linear-gradient(90deg, var(--accent), #b44dff 55%, var(--accent2));
+        -webkit-background-clip:text; background-clip:text; color:transparent;
+        filter:drop-shadow(0 0 14px rgba(255,46,147,.55));
+      }
+      .tagline{ font-size:12.5px; color:var(--ink-dim); margin:8px 0 14px; line-height:1.55; }
+      ol.steps{ list-style:none; display:flex; gap:6px; padding:0; margin:0; }
+      ol.steps li{
+        flex:1 1 0; min-width:0; display:flex; align-items:center; gap:6px; justify-content:center;
+        padding:8px 6px; border-radius:12px; background:rgba(255,255,255,.06); border:1px solid var(--line);
+        font-size:13.5px; font-weight:800; white-space:nowrap;
+      }
+      ol.steps li small{ font-size:10.5px; color:var(--ink-dim); font-weight:700; }
+      ol.steps b{
+        display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; flex:none;
+        background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff; font-size:12px;
+      }
+      @media (max-width:440px){ ol.steps li small{ display:none; } }
+      @media (max-width:350px){ ol.steps li{ font-size:12px; } }
+
+      /* ---------- panels ---------- */
+      .panel, details.moreDetails{
+        background:linear-gradient(180deg, rgba(32,26,79,.85), rgba(22,18,58,.85));
+        border:1px solid var(--line); border-radius:18px;
+        box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+      }
+      section.moreDetails, #setupPanel details.moreDetails{ background:rgba(255,255,255,.04); }
+      .panel h2{
+        font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:17px; letter-spacing:.04em;
+        margin:0 0 12px; display:flex; align-items:center; gap:8px;
+      }
+      #setupPanel > h2::before{ content:"1"; }
+      #setupPanel > h2::before{
+        display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%;
+        background:linear-gradient(135deg, var(--accent), var(--accent2)); color:#fff;
+        font-family:"M PLUS Rounded 1c",sans-serif; font-size:13px; font-weight:800;
+      }
+      details.moreDetails > summary{ color:var(--ink); font-size:13.5px; }
+      details.moreDetails[open] > summary{ margin-bottom:8px; }
+
+      /* ---------- song cards ---------- */
+      .songTabs{ display:grid !important; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+      @media (max-width:340px){ .songTabs{ grid-template-columns:minmax(0,1fr); } }
+      .songTabs button.songCard{
+        position:relative; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:6px;
+        width:100%; min-height:78px; padding:12px 14px; text-align:left; white-space:normal;
+        border-radius:16px; border:2px solid var(--line); color:var(--ink);
+        background:linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+        transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease;
+      }
+      .songTabs button.songCard:hover{ border-color:#5d54b8; }
+      .songTabs button.songCard:active{ transform:scale(.97); }
+      .songTabs .sTitle{ font-size:16.5px; font-weight:800; line-height:1.2; }
+      .songTabs .sMeta{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--ink-dim); }
+      .badge{ font-style:normal; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:999px; white-space:nowrap; }
+      .badge.file{ background:rgba(46,230,160,.16); color:var(--good); border:1px solid rgba(46,230,160,.45); }
+      .badge.yt{ background:rgba(255,77,109,.14); color:#ff8aa0; border:1px solid rgba(255,77,109,.4); }
+      .songTabs button.songCard.active{
+        border-color:var(--accent); color:#fff;
+        background:linear-gradient(160deg, rgba(255,46,147,.26), rgba(34,211,255,.10));
+        box-shadow:var(--glowP);
+      }
+      .songTabs button.songCard.active::after{
+        content:"✓"; position:absolute; top:8px; right:10px; width:22px; height:22px; border-radius:50%;
+        display:grid; place-items:center; background:var(--accent); color:#fff; font-size:13px; font-weight:900;
+      }
+
+      /* ---------- custom inputs (folded) ---------- */
+      details.customFold{ margin-top:12px; border-radius:14px; border:1px dashed var(--line); padding:4px 12px; }
+      details.customFold > summary{
+        cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:13.5px; font-weight:800; color:var(--ink-dim);
+      }
+      details.customFold[open]{ padding-bottom:12px; }
+      details.customFold .customInputs{ margin-top:4px; }
+      input[type="text"], input[type="url"]{ background:rgba(0,0,0,.25); border-color:var(--line); color:var(--ink); font-size:16px; }
+      label.fileBtn, .btn{ background:rgba(255,255,255,.07); border-color:var(--line); color:var(--ink); border-radius:12px; }
+      .btn.primary{ background:linear-gradient(135deg, var(--accent), #c0399c); border-color:transparent; color:#fff; }
+
+      /* ---------- speed: segmented control ---------- */
+      .speedRow{ margin-top:14px; gap:10px; }
+      .speedRow .speedLab{ display:flex; flex-direction:column; line-height:1.25; font-size:13.5px; }
+      .speedRow .speedLab small{ font-size:10.5px; font-weight:700; color:var(--ink-dim); }
+      .speedRow{ position:relative; }
+      .speedRow .speedBtn{
+        background:rgba(255,255,255,.05); border:2px solid var(--line); color:var(--ink-dim); border-radius:12px; min-height:46px;
+      }
+      .speedRow .speedBtn.active{ background:var(--accent2); border-color:var(--accent2); color:#06142a; box-shadow:var(--glowC); }
+
+      /* ---------- camera preview card (setup) ---------- */
+      .app:not(.playing) #stage{ margin-top:14px; }
+      .app:not(.playing) #stage::before{
+        content:"📷 カメラで全身チェック（任意）"; display:block;
+        font-family:"Dela Gothic One",sans-serif; font-size:17px; letter-spacing:.04em; margin:0 0 10px 2px;
+      }
+      .app:not(.playing) #camPane{
+        max-height:min(58vh, 560px); border-radius:18px; border:2px solid var(--line);
+        background:radial-gradient(80% 60% at 50% 40%, #241d5e, #110d2e);
+      }
+      .app:not(.playing) #camPane.on{ border-color:var(--accent2); box-shadow:var(--glowC); }
+      #camOffMsg{ background:transparent; color:var(--ink-dim); font-size:12.5px; padding:18px 22px; }
+      #camOffMsg strong{ font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:17px; margin-bottom:8px; }
+      #camOffText{
+        display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; max-width:34em;
+      }
+      #camOffMsg .camOnBtn{
+        background:linear-gradient(135deg, var(--accent2), #4b7bff); color:#fff; box-shadow:var(--glowC);
+      }
+
+      /* ---------- status + start (always within reach) ---------- */
+      #status{ order:3; margin-top:14px; background:rgba(255,255,255,.05); border-color:var(--line); border-radius:14px; font-size:13px; }
+      .rotPref{ order:4; }
+      #startBtn{ order:4; }
+      .app > .rotateTip{ order:5; }
+      #resultPanel{ order:0; }
+      .rotPref{
+        display:none; align-items:center; gap:12px; margin-top:12px; padding:12px 14px; cursor:pointer;
+        border-radius:14px; border:1px solid var(--line); background:rgba(255,255,255,.05);
+      }
+      .rotPref input{ width:24px; height:24px; flex:none; accent-color:var(--accent); }
+      .rotPref b{ display:block; font-size:14px; }
+      .rotPref small{ display:block; font-size:11.5px; color:var(--ink-dim); font-weight:700; margin-top:2px; }
+      @media (orientation:portrait) and (max-width:900px){ .app:not(.playing) .rotPref{ display:flex; } }
+      .app:not(.playing) #startBtn{
+        position:sticky; bottom:max(12px, env(safe-area-inset-bottom, 0px)); z-index:50;
+        display:flex; align-items:center; justify-content:center; gap:12px;
+        min-height:66px; margin-top:12px; border-radius:20px; border:none;
+        font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:24px; letter-spacing:.16em; color:#fff;
+        background:linear-gradient(100deg, var(--accent) 0%, #b44dff 50%, var(--accent2) 100%);
+        background-size:200% 100%;
+        box-shadow:0 10px 28px rgba(255,46,147,.45), 0 0 0 3px rgba(255,255,255,.12) inset;
+        animation:startShine 3.2s ease-in-out infinite;
+      }
+      .startIco{
+        display:inline-grid; place-items:center; width:36px; height:36px; border-radius:50%;
+        background:rgba(255,255,255,.22); font-size:15px; letter-spacing:0;
+      }
+      @keyframes startShine{ 0%,100%{ background-position:0% 50%; } 50%{ background-position:100% 50%; } }
+      .app:not(.playing) #startBtn:active{ transform:scale(.98); }
+
+      /* ---------- result ---------- */
+      #resultPanel{ text-align:center; border-color:var(--accent); box-shadow:var(--glowP), 0 10px 30px rgba(0,0,0,.35); }
+      #rankBig{
+        font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:76px;
+        background:linear-gradient(180deg, var(--hi), var(--accent)); -webkit-background-clip:text; background-clip:text; color:transparent;
+        filter:drop-shadow(0 0 16px rgba(255,46,147,.5));
+      }
+      #clearMsg{ font-size:18px; }
+      .resultGrid .cell{ background:rgba(255,255,255,.06); border:1px solid var(--line); text-align:left; }
+      .foot, .siteFoot{ color:#8a84bd; }
+      .landscapeTip{ background:rgba(255,255,255,.05); border-color:var(--accent2); }
+      #testPad{ color:var(--accent2); border-color:var(--accent2); }
+
+      /* ---------- play screen: shared neon touches ---------- */
+      .app.playing{ background:var(--stage); }
+      .stage{ background:linear-gradient(180deg, var(--stage2), var(--stage)); }
+      #dollMoveLabel{ font-family:"Dela Gothic One",sans-serif; font-weight:400; letter-spacing:.04em; }
+      .stage.playing #dollWrap{ border-color:rgba(255,255,255,.25); background:rgba(11,8,32,.72); }
+      #judgePop{ font-family:"Dela Gothic One",sans-serif; font-weight:400; }
+      #judgePop.perfect{ color:var(--hi); text-shadow:0 0 22px rgba(255,225,77,.8), 0 2px 10px rgba(0,0,0,.6); }
+      #judgePop.great{ color:var(--accent2); text-shadow:0 0 22px rgba(34,211,255,.75), 0 2px 10px rgba(0,0,0,.6); }
+      #countOverlay{ font-family:"Dela Gothic One",sans-serif; font-weight:400; text-shadow:0 0 30px rgba(255,46,147,.8); }
+      .app.playing #playSide{ background:rgba(11,8,32,.72); border-color:rgba(255,255,255,.18); backdrop-filter:blur(4px); }
+      #sideStepBtn{ background:linear-gradient(135deg, var(--accent2), var(--accent)); box-shadow:0 0 16px rgba(255,46,147,.45); }
+      .sideScore .v{ font-family:"Dela Gothic One",sans-serif; font-weight:400; }
+      #playTools button{ background:rgba(11,8,32,.85); border-color:rgba(255,255,255,.35); }
+
+      /* ================= PHONE, PORTRAIT PLAY =================
+         Video at the top at its own aspect ratio (--vr, set from the
+         video's size), then the move label, then the judge panel as a
+         wide bar, then the lane. Nothing covers the dancer. */
+      @media (orientation:portrait){
+        .app.playing .stage.playing:not(.wide):not(.rotated){
+          display:flex; flex-direction:column; align-items:stretch; gap:10px; padding-top:44px;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #refWrap:not([hidden]),
+        .app.playing .stage.playing:not(.wide):not(.rotated) #ytWrap:not([hidden]){
+          position:relative; inset:auto; order:1; flex:0 1 auto; width:100%; height:auto;
+          aspect-ratio:var(--vr, 16/9); max-height:calc(100% - 290px); min-height:180px;
+          border-radius:14px; border:2px solid rgba(255,255,255,.18); box-shadow:0 8px 30px rgba(0,0,0,.5);
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #refWrap .ratio,
+        .app.playing .stage.playing:not(.wide):not(.rotated) #ytWrap .ratio{ height:100%; padding-top:0; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dollWrap{
+          position:relative; order:2; left:auto; bottom:auto; transform:none; align-self:center;
+          max-width:calc(100% - 16px); margin:0;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dollWrap.shake{ animation:dollShakeP .28s ease-in-out; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dollMoveLabel{ font-size:24px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #moveQueue .qchip{ font-size:12px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #playSide{
+          position:relative; right:auto; bottom:auto; order:3; margin:auto 8px 0;
+          display:grid; grid-template-columns:auto auto auto 1fr; grid-template-rows:auto auto; align-items:center;
+          gap:8px 10px; padding:12px; border-radius:18px;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideHandInd{ grid-column:1; grid-row:1 / span 2; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideStepBtn{ grid-column:2; grid-row:1 / span 2; width:84px; height:56px; border-radius:16px; font-size:15px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideFootInd{ grid-column:3; grid-row:1 / span 2; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideInd{ width:52px; height:52px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore:not(.sideMatch){ grid-column:4; grid-row:1; text-align:right; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch{ grid-column:1 / span 3; grid-row:3; text-align:left; display:flex; align-items:center; gap:10px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch .v{ font-size:18px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch .sideGrooveTrack{ flex:1 1 auto; margin:0; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideStopBtn{ grid-column:4; grid-row:2 / span 2; justify-self:end; min-height:44px; padding:6px 14px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore .v{ font-size:26px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .laneWrap{ position:relative; order:4; flex:none; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .zBL .zLab,
+        .app.playing .stage.playing:not(.wide):not(.rotated) .zBR .zLab{ bottom:6px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #bodyCheck{ bottom:auto; top:52px; }
+        .app.playing #playTools{ top:44px; }
+        .app.playing .rotateTip{ top:max(8px, env(safe-area-inset-top, 0px)); }
+      }
+      @keyframes dollShakeP{ 0%,100%{ transform:translateX(0);} 25%{ transform:translateX(-6px);} 75%{ transform:translateX(6px);} }
+      @media (prefers-reduced-motion:reduce){
+        .app:not(.playing) #startBtn{ animation:none; }
+        .app.playing .stage.playing #dollWrap.shake{ animation:none; }
+      }
+
+      #turnCta{ display:none; }
+      @media (orientation:portrait){
+        .app.playing .stage.playing:not(.wide):not(.rotated) #turnCta{
+          order:3; flex:1 1 auto; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+          gap:10px; text-align:center; padding:8px 18px; color:var(--ink-dim); font-size:12.5px; line-height:1.5; overflow:hidden;
+        }
+        #turnCta p{ margin:0; }
+        #turnCta b{ display:block; color:var(--ink); font-size:15px; margin-bottom:2px; }
+        #turnCta .tcIco{ font-size:34px; line-height:1; animation:tilt 2.4s ease-in-out infinite; }
+        #turnCtaBtn{
+          min-height:46px; padding:10px 22px; border-radius:999px; cursor:pointer; font-weight:800; font-size:14px;
+          color:#fff; border:1.5px solid rgba(255,255,255,.4); background:rgba(255,255,255,.08);
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #playSide{ order:4; margin:0 8px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .laneWrap{ order:5; }
+        .app.playing:not(.rot-on) .rotateTip{ display:none !important; }
+        .app.playing #playTools{ top:8px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated){ padding-top:52px; }
+      }
+      @keyframes tilt{ 0%,35%{ transform:rotate(0);} 55%,85%{ transform:rotate(90deg);} 100%{ transform:rotate(0);} }
+      @media (prefers-reduced-motion:reduce){ #turnCta .tcIco{ animation:none; } }
+    </style>
   </head>
   <body>
     <div class="app">
-      <h1>STEP <span class="sub">GROOVE</span> 試作</h1>
+      <h1>STEP <span class="sub">GROOVE</span></h1>
+      <ol class="introGuide steps" aria-label="あそび方"><li><b>1</b>曲をえらぶ</li><li><b>2</b>カメラON<small>（任意）</small></li><li><b>3</b>スタート</li></ol>
       <p class="tagline" id="tagline">お手本動画に合わせて踊るDDR方式ダンスゲーム ／ ダンサーの動きとの一致で判定（パソコンでは自分の姿も映ります）</p>
 
       <details class="panel moreDetails" id="modePanel"><summary>くわしく（あそび方をえらぶ・判定のしくみ）</summary>
@@ -990,7 +1280,7 @@
       <div class="stage" id="stage">
         <div id="refWrap" hidden>
           <div class="ratio">
-            <video id="refVideo" playsinline preload="auto"></video>
+            <video id="refVideo" playsinline preload="none"></video>
             <div id="refPlaceholder">ここに動画が出ます（組み込みプリセット「恋ダンス（動画ファイル）」「女々しくて（短い）」／選んだ動画ファイル）</div>
             <canvas id="dancerCanvas" aria-hidden="true"></canvas>
             <div id="dancerState">ダンサー骨格：待機中</div>
@@ -1040,6 +1330,7 @@
           <div id="dollMoveLabel">つぎの動き</div>
           <div id="moveQueue" aria-label="つぎに来る動き"></div>
         </div>
+        <div id="turnCta"><div class="tcIco" aria-hidden="true">📱</div><p><b>横にすると、お手本が大きく見られます</b>押してからスマホを横向きに持ってください</p><button type="button" id="turnCtaBtn">🔄 横画面にする</button></div>
         <div id="playWarn" role="alert"></div>
         <div id="playTools" aria-label="プレイ中の追加機能">
           <button type="button" id="btnCamToggle">📷 カメラON</button>
@@ -1077,21 +1368,23 @@
         </aside>
       </div>
 
-      <button id="startBtn" type="button">▶ スタート</button>
-      <p class="rotateTip">📱 横にならない時は左上の「🔄 横画面にする」を押してください（スマホは少し離して置くと全身が入ります）</p>
+      <label class="rotPref" id="rotPrefRow"><input type="checkbox" id="rotPref" checked /><span><b>📱 横画面で遊ぶ（おすすめ）</b><small>スマホを横に持つと、お手本動画が大きく映ります</small></span></label>
+      <button id="startBtn" type="button"><span class="startIco">▶</span>スタート</button>
+      <p class="rotateTip">📱 横向きにすると大きく見られます（上の「🔄 横画面にする」）</p>
 
       <div id="status" role="status"><span class="dot"></span><span id="statusText">準備OK。下の「反応テスト」を押して、ボタンが効くか先に確認してください。</span></div>
 
       <section class="panel" id="setupPanel">
         <h2>曲を選ぶ</h2>
         <div class="modeTabs songTabs" role="tablist" aria-label="曲を選ぶ">
-          <button type="button" id="songKoiFile">恋ダンス（短い）・約48秒・ファイル</button>
-          <button type="button" id="songKoi">恋ダンス（フル）・YouTube</button>
-          <button type="button" id="songDance2">女々しくて（短い）・約48秒・ファイル</button>
-          <button type="button" id="songSuki">好きすぎて滅（フル）・YouTube</button>
-          <button type="button" id="songLilac">ライラック（フル・YouTube）</button>
-          <button type="button" id="songMeme">女々しくて・フル・YouTube</button>
+          <button type="button" id="songKoiFile" class="songCard file"><span class="sTitle">恋ダンス</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
+          <button type="button" id="songKoi" class="songCard yt"><span class="sTitle">恋ダンス</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songDance2" class="songCard file"><span class="sTitle">女々しくて</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
+          <button type="button" id="songSuki" class="songCard yt"><span class="sTitle">好きすぎて滅</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songLilac" class="songCard yt"><span class="sTitle">ライラック</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songMeme" class="songCard yt"><span class="sTitle">女々しくて</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
         </div>
+        <details class="customFold"><summary>自分の動画・YouTubeのURLで遊ぶ</summary>
         <div class="customInputs" aria-label="自分の動画を使う">
           <div class="customRow"><div class="row">
             <input type="url" id="ytUrl" inputmode="url" placeholder="YouTubeのURLを貼る（youtu.be / watch?v= など）" />
@@ -1103,8 +1396,9 @@
             <span id="videoFileName">未選択</span>
           </div><span class="customHint">自分の動画ファイル</span></div>
         </div>
+        </details>
         <div class="speedRow" role="group" aria-label="再生速度を選ぶ">
-          <span class="speedLab">🐢 再生速度</span>
+          <span class="speedLab">再生速度<small>苦手なら0.5倍から</small></span>
           <button type="button" class="speedBtn" data-rate="0.5" aria-pressed="false">0.5倍</button>
           <button type="button" class="speedBtn" data-rate="0.75" aria-pressed="false">0.75倍</button>
           <button type="button" class="speedBtn active" data-rate="1" aria-pressed="true">1.0倍</button>
@@ -1190,6 +1484,7 @@
       </details>
 
       <p class="foot">組み込みプリセットとして、約48秒のダンス動画クリップ（Web配信用に圧縮したもの）を2本、このページに同梱しています（1人ダンサーの「恋ダンス（動画ファイル）」と、2人同期ダンスを左ダンサー1人にクロップした「女々しくて（短い）」）。「女々しくて」（ゴールデンボンバー）の音源そのものは入っておらず、自分の音源ファイル、またはYouTube埋め込み再生で曲を流します。譜面は各曲のBPM（恋 158／女々しくて 175）の拍から動きノーツとして自動生成した試作用です。DANCERUSH STARDOMはコナミのゲームで、このページは非公式の試作です。</p>
+      <footer class="siteFoot">非公式の試作です。曲・動画の権利は各権利者に帰属します</footer>
     </div>
 <!-- MediaPipe Pose is NOT loaded with a blocking script tag: it is
      fetched asynchronously on first use (ensurePoseScript) so a slow
@@ -2064,6 +2359,7 @@ function activateMedia(){
     } catch(e){ noteStartFailure("音源ファイル"); }
   }
   else if (G.mode === "video"){
+    try { loadPendingPresetVideo(); } catch(e){} // safety: fetch a pending built-in clip if start did not
     if (!refVideo || !refVideo.getAttribute("src")){
       setStatus("動画ファイルが選ばれていません。一度やめて、設定で動画ファイルを選んでください。（譜面はデモビートで流れ続けます）", "warn");
       return;
@@ -2608,6 +2904,8 @@ $("videoFile").addEventListener("change", function(ev){
   var f = ev.target.files && ev.target.files[0];
   if (!f){ setStatus("動画ファイルが選ばれませんでした。", "warn"); return; }
   var url = URL.createObjectURL(f);
+  presetPendingSrc = ""; // a hand-picked file replaces any pending preset clip
+  refVideo.preload = "auto";
   refVideo.src = url;
   try { applyPlayRateToMedia(); } catch(e){} // a fresh file keeps the chosen speed (defaultPlaybackRate)
   refVideo.controls = true; // setup-screen preview
@@ -2629,7 +2927,7 @@ refVideo.addEventListener("loadedmetadata", function(){
 /* ================= built-in preset: 恋ダンス（動画ファイル） =================
    The clip the user provided (a ~48s screen recording of a single
    dancer performing 恋ダンス), compressed for web delivery to
-   [動画データは同じフォルダの koi.mp4 に分離]  (1280x570, H.264, AAC audio kept, ~5.4MB) and
+   [動画データは同じフォルダの koi.mp4 に分離]  (960x428, H.264, AAC audio kept, ~2.3MB) and
    bundled with the page. Selecting it needs NO file picker: the
    preset simply points the existing reference <video> element at the
    bundled file, after which EVERYTHING downstream is the ordinary
@@ -2642,11 +2940,31 @@ refVideo.addEventListener("loadedmetadata", function(){
    the layout, starts the count-in and plays the video. */
 var PRESET_VIDEO_SRC = "koi.mp4";
 var presetActive = false;
-function selectKoiFilePreset(){
+/* Lazy loading: the built-in clips are NOT fetched on page load. The
+   default card is merely marked selected and its clip stays pending
+   here; the bytes load when the player taps a file-song card or
+   presses ▶スタート (loadPendingPresetVideo), whichever comes first. */
+var presetPendingSrc = "";
+function loadPendingPresetVideo(){
+  if (!presetPendingSrc || !refVideo) return false;
+  var src = presetPendingSrc;
+  presetPendingSrc = "";
+  refVideo.preload = "auto";
+  refVideo.src = src;
+  try { applyPlayRateToMedia(); } catch(e){}
+  return true;
+}
+function selectKoiFilePreset(deferLoad){
   presetActive = true;
   setMode("video");
   setSong("koi", true); // BPM 158 + the koi fallback chart; keepVideo: in video mode this never switches modes
-  refVideo.src = PRESET_VIDEO_SRC;
+  if (deferLoad && refVideo.getAttribute("src") !== PRESET_VIDEO_SRC){
+    presetPendingSrc = PRESET_VIDEO_SRC; // selected, but not fetched yet
+  } else {
+    presetPendingSrc = "";
+    refVideo.preload = "auto";
+    refVideo.src = PRESET_VIDEO_SRC;
+  }
   try { applyPlayRateToMedia(); } catch(e){}
   refVideo.controls = true; // setup-screen preview
   var ph = $("refPlaceholder"); if (ph) ph.style.display = "none";
@@ -2656,8 +2974,15 @@ function selectKoiFilePreset(){
   var info = $("songInfo");
   if (info) info.textContent = "組み込みプリセット「恋ダンス（動画ファイル）」（約48秒・ファイル選択不要）が選ばれています。下の「動画ファイル」方式のまま▶スタートを押すと、この動画が再生され、ダンサー本人の骨格で判定します。冒頭約3秒は画面録画のYouTube UIが映っているため、その区間で骨格が取れなければ「判定なし」でスキップされます。自分の動画ファイルを使いたい場合は、下の「動画ファイルを選ぶ」から差し替えできます。";
   dancerFailed = false; dancerEverResult = false; dancerPts = null; dancerPrev = null; dancerHipHist = [];
-  setStatus("組み込みプリセット「恋ダンス（動画ファイル）」を読み込みました。ダンサー骨格モデルを準備しています…");
-  try { prepareDancerPose(); } catch(e){ dancerFail("モデルの準備に失敗"); }
+  if (presetPendingSrc){
+    /* page-load default: no video bytes, no pose model yet — both
+       load on the ▶スタート tap (or when the card is tapped) */
+    var dpd = $("dancerPrep"); if (dpd) dpd.textContent = "ダンサー骨格モデル：スタート時に準備します";
+    setStatus("「恋ダンス（短い）」が選ばれています。▶スタートを押すと動画を読み込んで再生します。");
+  } else {
+    setStatus("組み込みプリセット「恋ダンス（動画ファイル）」を読み込みました。ダンサー骨格モデルを準備しています…");
+    try { prepareDancerPose(); } catch(e){ dancerFail("モデルの準備に失敗"); }
+  }
 }
 $("songKoiFile").addEventListener("click", function(){ selectKoiFilePreset(); });
 $("presetKoiBtn").addEventListener("click", function(){ selectKoiFilePreset(); });
@@ -2668,8 +2993,8 @@ $("presetKoiBtn").addEventListener("click", function(){ selectKoiFilePreset(); }
    2424x1080). So the dancer
    Pose extraction cannot flicker between two people, the bundled file
    [動画データは同じフォルダの memeshikute.mp4 に分離]  is CROPPED to the left dancer at compression time
-   (crop 960x1080 at x=460 of the source, scaled to 720x810, H.264,
-   AAC audio kept, ~5.7MB). The crop range was decided from frames
+   (crop 960x1080 at x=460 of the source, scaled to 540x608, H.264,
+   AAC audio kept, ~2.5MB). The crop range was decided from frames
    sampled across the whole clip: the left dancer's full body —
    widest arm and leg extensions included — stays inside it, and only
    a hand/foot tip of the right dancer ever enters the right edge,
@@ -2687,6 +3012,8 @@ function selectDance2Preset(){
   presetActive = true;
   setMode("video");
   if (currentSong !== "dance2") setSong("dance2"); // fallback phrase chart's BPM home; in video mode this never switches modes
+  presetPendingSrc = ""; // tapping the card is the load trigger for this clip
+  refVideo.preload = "auto";
   refVideo.src = PRESET2_VIDEO_SRC;
   try { applyPlayRateToMedia(); } catch(e){}
   refVideo.controls = true; // setup-screen preview
@@ -4036,6 +4363,12 @@ setInterval(function(){
 var vidTimer = null;
 function startVideoFromStartTap(){
   if (G.mode !== "video") return;
+  /* lazy load: a built-in clip that was only marked selected (page
+     load default) is fetched now, on the start tap, together with
+     the dancer pose model — both async, neither blocks the count-in */
+  if (loadPendingPresetVideo()){
+    try { prepareDancerPose(); } catch(e){ dancerFail("モデルの準備に失敗"); }
+  }
   dancerModeState = "pending"; dancerEverResult = false; dancerPrev = null;
   dancerHipHist = []; dancerLastEventVt = -10; matchPct = -1;
   var mv0 = $("matchVal"); if (mv0) mv0.textContent = "--%";
@@ -4670,13 +5003,14 @@ try { applyMirror(); } catch(e){}
 try { updateStats(); } catch(e){}
 /* Default selection on load: the FIRST song card — the built-in
    preset 「恋ダンス（短い）」(video file). The page opens with that
-   card active, in video-file mode, with the bundled clip loaded, so
-   ▶スタート works with no file picking. There is no demo-beat song
-   anymore: nothing on load (or anywhere in the song / mode pickers)
-   selects one. Guarded: if anything about it fails, the page simply
-   stays on the ordinary setup and every other song / mode works as
-   before. */
-try { selectKoiFilePreset(); } catch(e){}
+   card active and in video-file mode, so ▶スタート works with no
+   file picking — but the clip itself is NOT fetched yet (deferLoad):
+   it loads on the ▶スタート tap, or when the card is tapped, so
+   opening the page stays light. There is no demo-beat song anymore:
+   nothing on load (or anywhere in the song / mode pickers) selects
+   one. Guarded: if anything about it fails, the page simply stays
+   on the ordinary setup and every other song / mode works as before. */
+try { selectKoiFilePreset(true); } catch(e){}
 window.__sgInit = true;
 })();
 </script>
@@ -4702,6 +5036,35 @@ window.__sgInit = true;
   }
   if (document.readyState === "complete") setTimeout(check, 800);
   else window.addEventListener("load", function(){ setTimeout(check, 800); });
+})();
+</script>
+<script>
+/* UI helpers added with the redesign. They only read state and set
+   one CSS variable / the existing rotateMode flag before ▶スタート's own
+   handler runs (capture phase), so the game logic is unchanged. */
+(function(){
+  try {
+    var v = document.getElementById("refVideo"), st = document.getElementById("stage");
+    var setVr = function(){ if (v && st && v.videoWidth && v.videoHeight) st.style.setProperty("--vr", v.videoWidth + " / " + v.videoHeight); };
+    if (v){ v.addEventListener("loadedmetadata", setVr); v.addEventListener("emptied", function(){ st && st.style.removeProperty("--vr"); }); }
+    var pref = document.getElementById("rotPref");
+    if (pref){
+      try { var saved = localStorage.getItem("sg_rotPref"); if (saved !== null) pref.checked = saved === "1"; } catch(e){}
+      pref.addEventListener("change", function(){ try { localStorage.setItem("sg_rotPref", pref.checked ? "1" : "0"); } catch(e){} });
+    }
+    /* after ▶スタート's own handler has switched to the play layout
+       (bubble phase, still inside the same tap), turn on the existing
+       「横画面にする」mode when the player chose it */
+    document.addEventListener("click", function(ev){
+      var b = ev.target && ev.target.closest ? ev.target.closest("#startBtn, #retryBtn, #turnCtaBtn") : null;
+      if (!b) return;
+      var st2 = document.getElementById("stage"), rb = document.getElementById("btnRotate");
+      if (!st2 || !rb || !st2.classList.contains("playing") || st2.classList.contains("rotated")) return;
+      var phonePortrait = window.innerWidth < window.innerHeight && window.innerWidth <= 900;
+      if (!phonePortrait) return;
+      if (b.id === "turnCtaBtn" || (pref && pref.checked)) rb.click();
+    }, false);
+  } catch(e){}
 })();
 </script>
 </body>
