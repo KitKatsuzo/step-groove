@@ -1340,6 +1340,81 @@
       .stage.playing{ transition:box-shadow .18s ease-out; }
       .judgeLine.flash{ background:#fff; box-shadow:0 0 14px #fff; }
       @media (prefers-reduced-motion:reduce){ #hitFx.go{ animation:none; } .stage.playing{ transition:none; } }
+
+      /* ================= PLAY LAYOUT v2: the dancer video is the star =================
+         Layout and sizes only. PC: video 3/4 of the width and the full
+         height above a slimmer lane; the camera self-view sits in the
+         right quarter with the score column under it (outside the
+         video). Phone portrait: the video takes the whole screen above
+         the lane; score column, move label and judge text float on it.
+         Phone landscape keeps the full-screen video. */
+      .stage.playing.wide{ --laneH:clamp(84px, 12vh, 120px); --rightW:25%; }
+      .stage.playing.wide .laneWrap{ height:var(--laneH); }
+      .stage.playing.wide #refWrap:not([hidden]), .stage.playing.wide #ytWrap:not([hidden]){
+        flex:3 1 0; height:calc(100% - var(--laneH) - 6px);
+      }
+      .stage.playing.wide #camPane{
+        flex:1 1 0; align-self:flex-start; height:calc((100% - var(--laneH) - 6px) * 0.56);
+      }
+      .app.playing .stage.wide #playSide{
+        right:0; left:auto; width:calc(var(--rightW) - 6px);
+        top:calc((100% - var(--laneH) - 6px) * 0.56 + 6px); bottom:calc(var(--laneH) + 6px);
+        flex-direction:row; flex-wrap:wrap; align-content:center; justify-content:center; gap:10px 12px;
+        border-radius:10px; border:2px solid rgba(255,255,255,.28); background:rgba(11,8,32,.6); padding:10px;
+      }
+      .app.playing .stage.wide #playSide .sideScore{ min-width:40%; }
+      .app.playing .stage.wide #playSide .sideScore .v{ font-size:26px; }
+      .app.playing .stage.wide #playSide .sideMatch{ min-width:60%; }
+      .app.playing .stage.wide #playSide #sideStopBtn{ min-width:40%; }
+      .stage.playing.wide #dollWrap, .stage.playing.wide #playWarn{
+        left:calc((100% - 6px) * 0.375); bottom:calc(var(--laneH) + 14px);
+      }
+
+      @media (orientation:portrait){
+        /* video fills the stage above the lane; everything else floats on it */
+        .app.playing .stage.playing:not(.wide):not(.rotated){ display:block; padding-top:0; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #refWrap:not([hidden]),
+        .app.playing .stage.playing:not(.wide):not(.rotated) #ytWrap:not([hidden]){
+          position:absolute; left:0; right:0; top:0; bottom:56px; inset:0 0 56px 0; width:auto; height:auto;
+          aspect-ratio:auto; max-height:none; min-height:0; margin:0; border:0; border-radius:0; box-shadow:none;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dollWrap{
+          position:absolute; left:50%; bottom:66px; transform:translateX(-50%); margin:0;
+          max-width:calc(100% - 96px); z-index:9;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dollWrap.shake{ animation:dollShakeP2 .28s ease-in-out; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dollMoveLabel{ font-size:21px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #turnCta,
+        .app.playing .stage.playing:not(.wide):not(.rotated) #refWrap:not([hidden]) ~ #turnCta{
+          position:absolute; top:8px; right:8px; left:auto; z-index:13; display:flex; flex:none; padding:0; gap:0;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #turnCta .tcIco,
+        .app.playing .stage.playing:not(.wide):not(.rotated) #turnCta p{ display:none; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #turnCtaBtn{
+          min-height:36px; padding:6px 12px; font-size:12px; background:rgba(11,8,32,.72); backdrop-filter:blur(4px);
+        }
+        /* slim score column on the right edge, over the video */
+        .app.playing .stage.playing:not(.wide):not(.rotated) #playSide{
+          position:absolute; right:6px; bottom:66px; top:auto; margin:0; width:68px;
+          display:flex; flex-direction:column; align-items:center; gap:6px; padding:7px 4px; border-radius:14px;
+          grid-template-columns:none; grid-template-rows:none;
+        }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #playSide > *{ grid-column:auto; grid-row:auto; justify-self:auto; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideInd{ width:42px; height:42px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideStepBtn{ width:58px; height:36px; border-radius:18px; font-size:12px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore,
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore:not(.sideMatch){ min-width:0; width:100%; text-align:center; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore .v{ font-size:16px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore .k{ font-size:7.5px; letter-spacing:.04em; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch{ display:block; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch .v{ font-size:15px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch .sideGrooveTrack{ margin:2px 0 0; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideStopBtn{ min-height:36px; padding:4px 6px; font-size:10.5px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) .laneWrap{ position:absolute; left:0; right:0; bottom:0; height:56px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #bodyCheck{ top:52px; bottom:auto; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #dZoomBtn{ top:8px; left:8px; transform:none; }
+      }
+      @keyframes dollShakeP2{ 0%,100%{ transform:translateX(-50%);} 25%{ transform:translateX(calc(-50% - 6px));} 75%{ transform:translateX(calc(-50% + 6px));} }
     </style>
   </head>
   <body>
@@ -4760,7 +4835,7 @@ function drawDancerSkeleton(){
    🔍 on the video turns it off/on (remembered). */
 var dZoom = { on: true, s: 1, tx: 0, ty: 0, ts: 1, ttx: 0, tty: 0, raf: 0, last: 0, seenAt: 0 };
 try { if (localStorage.getItem("sg_dzoom") === "0") dZoom.on = false; } catch(e){}
-var DZ_MAX = 3.2, DZ_FILL = 0.86;
+var DZ_MAX = 5, DZ_FILL = 0.86; // up to 5x so a wide clip can fill a tall phone screen
 function dZoomSyncBtn(){
   var b = $("dZoomBtn"); if (!b) return;
   b.textContent = "🔍 ダンサー拡大：" + (dZoom.on ? "ON" : "OFF");
@@ -4788,7 +4863,8 @@ function dZoomTarget(){
      as the dancer still fits whole: a tall clip in a wide panel keeps
      side bars rather than losing her head and feet */
   var sWhole = Math.min(w / Math.max(1, bx1 - bx0), h / Math.max(1, by1 - by0));
-  s = Math.max(s, Math.min(DZ_MAX, Math.max(w / dw, h / dh), sWhole));
+  /* the padded box may be cropped a little (its padding, not her body) to get rid of black bars */
+  s = Math.max(s, Math.min(DZ_MAX, Math.max(w / dw, h / dh), sWhole * 1.15));
   s = Math.max(1, Math.min(DZ_MAX, s));
   var cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
   var tx = w / 2 - cx * s, ty = h / 2 - cy * s;
