@@ -1404,7 +1404,7 @@
           <button type="button" id="songKoi" class="songCard yt"><span class="sTitle">恋ダンス</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
           <button type="button" id="songDance2" class="songCard file"><span class="sTitle">女々しくて</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
           <button type="button" id="songSuki" class="songCard yt"><span class="sTitle">好きすぎて滅</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
-          <button type="button" id="songLilac" class="songCard yt"><span class="sTitle">ライラック</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songLilac" class="songCard file"><span class="sTitle">恋するフォーチュンクッキー</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
           <button type="button" id="songMeme" class="songCard yt"><span class="sTitle">女々しくて</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
         </div>
         <details class="customFold"><summary>自分の動画・YouTubeのURLで遊ぶ</summary>
@@ -1427,7 +1427,7 @@
           <button type="button" class="speedBtn active" data-rate="1" aria-pressed="true">1.0倍</button>
         </div>
         <details class="moreDetails"><summary>くわしく（判定のしくみ・タイミング調整・カメラ設定）</summary>
-        <p id="songInfo" style="font-size:13px; line-height:1.6; margin:10px 0 0;"><strong>既定は組み込みプリセット「恋ダンス（動画ファイル）」です</strong>（約48秒のクリップをWeb配信用に圧縮して同梱済み。ファイル選択なしで、下の「動画ファイル」方式のまま▶スタートを押せばそのまま遊べます）。もう1つの組み込みプリセット「女々しくて（短い）」は、2人で同期して踊る「女々しくて」の動画を左側のダンサー1人にクロップした約48秒のクリップです。自分のダンス動画ファイルを選んで差し替えることもできます。「恋」「女々しくて」「好きすぎて滅」「ライラック」はYouTube動画を読み込んでからスタートしてください（スタートと同時にYouTubeも再生開始します）。</p>
+        <p id="songInfo" style="font-size:13px; line-height:1.6; margin:10px 0 0;"><strong>既定は組み込みプリセット「恋ダンス（動画ファイル）」です</strong>（約48秒のクリップをWeb配信用に圧縮して同梱済み。ファイル選択なしで、下の「動画ファイル」方式のまま▶スタートを押せばそのまま遊べます）。もう1つの組み込みプリセット「女々しくて（短い）」は、2人で同期して踊る「女々しくて」の動画を左側のダンサー1人にクロップした約48秒のクリップです。自分のダンス動画ファイルを選んで差し替えることもできます。「恋」「女々しくて」「好きすぎて滅」はYouTube動画を読み込んでからスタートしてください（スタートと同時にYouTubeも再生開始します）。</p>
         <div id="timelineInfo" style="margin-top:10px; padding:10px 12px; border-radius:11px; background:var(--panel2); font-size:12.5px; line-height:1.65;">
           <strong>判定の動きは「動画と判定の対応表（振り付けタイムライン）」で決まります。</strong><br />
           YouTubeの埋め込み動画は仕様上こちらから映像解析できないため、曲ごとに「動画の再生時刻 → その時ダンサーがやっている代表的な動き」をセクション単位（イントロ／Aメロ／サビなど）で手付けした対応表を持ち、判定ノーツはその対応表から生成します。判定の時刻はYouTubeの再生時刻にアンカーするので、動画と判定は同じ時計で進みます。<br />
@@ -1554,7 +1554,10 @@ var MOVES = {
   STEP_L: { label:"左へステップタッチ！",          short:"左ステップ",   color:"#7b5cd6" },
   WAVE_R: { label:"右手を振る！",                 short:"右手振る",     color:"#e6007e" },
   WAVE_L: { label:"左手を振る！",                 short:"左手振る",     color:"#0090d8" },
-  ROCK:   { label:"上半身を前後に振る！",          short:"前後ロック",   color:"#d81b9a", front:true }
+  ROCK:   { label:"上半身を前後に振る！",          short:"前後ロック",   color:"#d81b9a", front:true },
+  /* side-free moves for a side-on dancer: either hand / either foot */
+  MV_HAND:{ label:"手を動かす！",                 short:"手",           color:"#7c4dff" },
+  MV_FOOT:{ label:"足を動かす！",                 short:"足",           color:"#00a3c4" }
 };
 function isFrontMove(m){ return !!(MOVES[m] && MOVES[m].front); }
 /* Choreography phrases: the chart is built from 8-beat "kata" (型)
@@ -1648,15 +1651,18 @@ var SONGS = {
      ±0.1s調整と判定ずらしで合わせる前提。対応表はなく、判定は
      YouTube方式（8拍フレーズの近似判定）。 */
   suki: { title:"好きすぎて滅", bpm:147, ytId:"45DyMXrC9Gg", offset:0.3 },
-  /* lilac = ライラック（フル・YouTube）: Mrs. GREEN APPLE「ライラック」
-     のダンス動画（おさよせんせいの振り付け動画 wBgsRryP_20）。BPMは
-     150で確認済み（Chordify・KLAVIERの楽譜データ・配信チャート系
-     データの3ソース一致）— オフセットの±0.1s調整と判定ずらしで
-     合わせる前提。対応表はなく、判定はYouTube方式（8拍フレーズの
-     近似判定）。 */
-  lilac:{ title:"ライラック", bpm:150, ytId:"wBgsRryP_20", offset:0.3 }
+  /* slot "lilac" now holds 恋するフォーチュンクッキー（フル・YouTube）:
+     AKB48「恋するフォーチュンクッキー」の動画 SLsT2ea_SSM（ユーザー指定）。
+     BPM 122（ChordWiki のコード譜の表記）。最初の拍までのオフセットは
+     未計測の仮置き — ±0.1s調整と判定ずらしで合わせる前提。対応表は
+     なく、判定はYouTube方式（8拍フレーズの近似判定）。 */
+  lilac:{ title:"恋するフォーチュンクッキー", bpm:122, ytId:"SLsT2ea_SSM", offset:0.3 },
+  /* fcfile = 恋するフォーチュンクッキー（短い）: the user's ~48s screen
+     recording, cropped to the dancer (484x578, app UI removed) and
+     bundled as fortune.mp4. Video-file flow like the other two clips. */
+  fcfile:{ title:"恋するフォーチュンクッキー（短い）", bpm:122, ytId:"", offset:0 }
 };
-var beatAdj = { koi:0, meme:0, dance2:0, suki:0, lilac:0 }; // per-song ±0.1s fine-tuning, kept for the session
+var beatAdj = { koi:0, meme:0, dance2:0, suki:0, lilac:0, fcfile:0 }; // per-song ±0.1s fine-tuning, kept for the session
 function effBeatOffset(){
   var s = SONGS[currentSong];
   return (s ? s.offset : 0) + (beatAdj[currentSong] || 0);
@@ -2112,6 +2118,8 @@ function updateMoveQueue(nextNotes){
    Matching is lenient: both-hands notes accept either hand, jump notes
    accept any foot input or STEP, STEP (footAny) accepts any foot note. */
 function inputMatches(move, input){
+  if (move === "MV_HAND") return input === "handAny" || input === "handL" || input === "handR";
+  if (move === "MV_FOOT") return input === "footAny" || input === "footL" || input === "footR";
   if (input === "handAny") return move === "RH" || move === "LH" || move === "BH" || move === "RFP" || move === "LFP" || move === "PUSH" || move === "HEART" || move === "POINT_R" || move === "POINT_L" || move === "CROSS" || move === "OPEN" || move === "WAVE_R" || move === "WAVE_L" || move === "ROCK";
   if (input === "footAny") return move === "RF" || move === "LF" || move === "JUMP" || move === "FSTEP" || move === "STEP_R" || move === "STEP_L";
   if (move === "RH") return input === "handR";
@@ -2145,7 +2153,7 @@ function inputMatches(move, input){
    without seeing themselves — whether their hand or foot movement
    registered. Called on every successful pose / input judgement. */
 function flashSideForMove(move){
-  var foot = (move === "RF" || move === "LF" || move === "JUMP" || move === "FSTEP" || move === "STEP_R" || move === "STEP_L");
+  var foot = (move === "RF" || move === "LF" || move === "JUMP" || move === "FSTEP" || move === "STEP_R" || move === "STEP_L" || move === "MV_FOOT");
   var el = $(foot ? "sideFootInd" : "sideHandInd");
   if (!el) return;
   el.classList.add("hit");
@@ -2891,7 +2899,7 @@ function setSong(id, keepVideo){
   BPM = SONGS[id].bpm;
   BEAT = 60 / BPM;
   DEMO_LEN = DEMO_BEATS * BEAT;
-  setActiveSongCard(id === "koi" ? "songKoi" : id === "meme" ? "songMeme" : id === "dance2" ? "songDance2" : id === "suki" ? "songSuki" : id === "lilac" ? "songLilac" : null);
+  setActiveSongCard(id === "koi" ? "songKoi" : id === "meme" ? "songMeme" : id === "dance2" ? "songDance2" : id === "suki" ? "songSuki" : id === "lilac" ? "songLilac" : id === "fcfile" ? "songLilac" : null);
   updateBeatOffLabel(); // the offset preset (and any fine-tuning) is per-song
   var tse = $("timelineSections");
   if (tse){
@@ -2913,13 +2921,33 @@ function setSong(id, keepVideo){
     setMode("yt");
     $("ytUrl").value = "https://www.youtube.com/watch?v=" + SONGS[id].ytId;
     loadYtVideo(SONGS[id].ytId);
-    if (info) info.textContent = "「" + SONGS[id].title + "」（BPM " + BPM + "）の動画を読み込み中です。表示されたら▶スタートを押すと、プレイ画面への切替と同時にYouTubeも再生開始し、譜面の時計が動画の再生時刻に吸着します。最初の拍までのオフセットはプリセット " + SONGS[id].offset.toFixed(1) + "秒（仮置き）で、プレイ中も左上の「拍 ±0.1s」で合わせられます。" + (id === "suki" ? " ※「好きすぎて滅」のBPM（147）はコード解析で確認済みです。拍の進み方が合わない時は、下の「最初の拍までのオフセット」の±0.1sボタンと「判定ずらし」で調整してください。判定はYouTube方式（対応表なし・8拍フレーズの近似判定）です。" : id === "lilac" ? " ※「ライラック」のBPM（150）は確認済みです。拍の進み方が合わない時は、下の「最初の拍までのオフセット」の±0.1sボタン（プレイ中も左上の「拍 ±0.1s」で調整できます）と「判定ずらし」で調整してください。判定はYouTube方式（対応表なし・8拍フレーズの近似判定）です。" : "");
+    if (info) info.textContent = "「" + SONGS[id].title + "」（BPM " + BPM + "）の動画を読み込み中です。表示されたら▶スタートを押すと、プレイ画面への切替と同時にYouTubeも再生開始し、譜面の時計が動画の再生時刻に吸着します。最初の拍までのオフセットはプリセット " + SONGS[id].offset.toFixed(1) + "秒（仮置き）で、プレイ中も左上の「拍 ±0.1s」で合わせられます。" + (id === "suki" ? " ※「好きすぎて滅」のBPM（147）はコード解析で確認済みです。拍の進み方が合わない時は、下の「最初の拍までのオフセット」の±0.1sボタンと「判定ずらし」で調整してください。判定はYouTube方式（対応表なし・8拍フレーズの近似判定）です。" : id === "lilac" ? " ※「恋するフォーチュンクッキー」のBPMは122（コード譜の表記）、最初の拍のオフセットは仮置きです。拍の進み方が合わない時は、下の「最初の拍までのオフセット」の±0.1sボタン（プレイ中も左上の「拍 ±0.1s」で調整できます）と「判定ずらし」で調整してください。判定はYouTube方式（対応表なし・8拍フレーズの近似判定）です。" : "");
   }
 }
 $("songKoi").addEventListener("click", function(){ setSong("koi"); });
 $("songMeme").addEventListener("click", function(){ setSong("meme"); });
 $("songSuki").addEventListener("click", function(){ setSong("suki"); });
-$("songLilac").addEventListener("click", function(){ setSong("lilac"); });
+var PRESET3_VIDEO_SRC = "fortune.mp4";
+function selectFortunePreset(){
+  presetActive = true;
+  setMode("video");
+  if (currentSong !== "fcfile") setSong("fcfile"); // BPM home for the fallback chart; video mode stays video
+  presetPendingSrc = ""; // tapping the card is the load trigger for this clip
+  refVideo.preload = "auto";
+  refVideo.src = PRESET3_VIDEO_SRC;
+  try { applyPlayRateToMedia(); } catch(e){}
+  refVideo.controls = true; // setup-screen preview
+  var ph = $("refPlaceholder"); if (ph) ph.style.display = "none";
+  $("videoFileName").textContent = "恋するフォーチュンクッキー（短い）— 組み込みプリセット";
+  var pst = $("presetState"); if (pst) pst.textContent = "選択中：恋するフォーチュンクッキー（短い）";
+  setActiveSongCard("songLilac");
+  var info = $("songInfo");
+  if (info) info.textContent = "組み込みプリセット「恋するフォーチュンクッキー（短い）」（約48秒・ファイル選択不要）が選ばれています。ダンサーの骨格から動きを読み取って判定します。";
+  dancerFailed = false; dancerEverResult = false; dancerPts = null; dancerPrev = null; dancerHipHist = [];
+  setStatus("組み込みプリセット「恋するフォーチュンクッキー（短い）」を読み込みました。ダンサー骨格モデルを準備しています…");
+  try { prepareDancerPose(); } catch(e){ dancerFail("モデルの準備に失敗"); }
+}
+$("songLilac").addEventListener("click", function(){ selectFortunePreset(); });
 
 /* ================= video file mode (the main source) =================
    The file is picked HERE, on the setup screen: an object URL on the
@@ -3880,6 +3908,13 @@ function checkPose(move, pts){
   if (!pts) return null;
   var nose = pts[LM.NOSE], lsh = pts[LM.LSH], rsh = pts[LM.RSH];
   var lwr = pts[LM.LWR], rwr = pts[LM.RWR];
+  /* foot moves read only the ankles / hips: hands out of frame must not block them */
+  switch (move){
+    case "RF": case "STEP_R": return stepHit(pts, "R") ? [LM.RAN, LM.RKN, LM.RHP] : null;
+    case "LF": case "STEP_L": return stepHit(pts, "L") ? [LM.LAN, LM.LKN, LM.LHP] : null;
+    case "FSTEP": return (stepHit(pts, "R") || stepHit(pts, "L")) ? [LM.RAN, LM.LAN] : null;
+    case "JUMP": return jumpHit() ? [LM.LHP, LM.RHP, LM.NOSE] : null;
+  }
   if (!lsh || !rsh || !lwr || !rwr || lwr.v < 0.3 || rwr.v < 0.3) return null;
   /* looser conditions, measured in the player's torso length (shoulder
      centre → hip centre) so distance from the camera does not matter */
@@ -3908,6 +3943,10 @@ function checkPose(move, pts){
     }
     case "OPEN": {
       var openR = rwr.x > rsh.x + 0.2 * tl, openL = lwr.x < lsh.x - 0.2 * tl;
+      /* arms spread at about chest height (from a little above the
+         shoulders to the middle of the torso) — not hands hanging low */
+      var inBand = function(w, sh){ return w.y > sh.y - 0.6 * tl && w.y < sh.y + 0.6 * tl; };
+      openR = openR && inBand(rwr, rsh); openL = openL && inBand(lwr, lsh);
       return (openR && openL) ? [LM.RWR, LM.LWR, LM.RSH, LM.LSH] : null;
     }
     case "RFP": return frontArm(pts, "R") ? [LM.RWR, LM.REL, LM.RSH] : null;
@@ -3923,8 +3962,54 @@ function checkPose(move, pts){
 /* The moment a pose condition first holds inside the judgement window,
    that moment IS the hit time: judge the closest unjudged note whose
    pose holds right now, flash the matching skeleton parts + the ghost. */
+/* Player limb motion for motion-tagged notes: wrists / ankles relative
+   to the hip centre, in the player's torso lengths, kept for 0.7 s.
+   A limb "moved" when it travelled ≥ 0.25 torso lengths within the
+   last 0.45 s — any direction, like the dancer's fill notes. */
+var plHist = [], plHistRef = null;
+function plRecord(){
+  if (!posePts || posePts === plHistRef) return;
+  plHistRef = posePts;
+  var p = posePts, ls = p[LM.LSH], rs = p[LM.RSH], lh = p[LM.LHP], rh = p[LM.RHP];
+  if (!ls || !rs || !lh || !rh || ls.v < 0.3 || rs.v < 0.3 || lh.v < 0.3 || rh.v < 0.3) return;
+  /* camera picture's displayed aspect (rotation-aware), so x and y travel weigh the same */
+  var cw = camVideo && camVideo.videoWidth, ch = camVideo && camVideo.videoHeight;
+  var AR = (cw && ch) ? ((camRot % 180) ? ch / cw : cw / ch) : 16 / 9;
+  var hx = (lh.x + rh.x) / 2 * AR, hy = (lh.y + rh.y) / 2, sx = (ls.x + rs.x) / 2 * AR, sy = (ls.y + rs.y) / 2;
+  var L = Math.sqrt((hx - sx) * (hx - sx) + (hy - sy) * (hy - sy)); if (L < 0.04) return;
+  var r = function(i){ var q = p[i]; return (q && q.v >= 0.3) ? { x: (q.x * AR - hx) / L, y: (q.y - hy) / L } : null; };
+  var now = performance.now();
+  plHist.push({ t: now, wR: r(LM.RWR), wL: r(LM.LWR), aR: r(LM.RAN), aL: r(LM.LAN) });
+  while (plHist.length && now - plHist[0].t > 700) plHist.shift();
+}
+function plMoved(key){
+  if (plHist.length < 2) return 0;
+  var last = plHist[plHist.length - 1], cur = last[key], best = 0;
+  if (!cur) return 0;
+  for (var i = plHist.length - 2; i >= 0; i--){
+    if (last.t - plHist[i].t > 450) break;
+    var o = plHist[i][key]; if (!o) continue;
+    var dx = cur.x - o.x, dy = cur.y - o.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d > best) best = d;
+  }
+  return best;
+}
+function playerMotionParts(motion){
+  var T = 0.25;
+  switch (motion){
+    case "wR": return plMoved("wR") >= T ? [LM.RWR, LM.REL] : null;
+    case "wL": return plMoved("wL") >= T ? [LM.LWR, LM.LEL] : null;
+    case "aR": return plMoved("aR") >= T ? [LM.RAN, LM.RKN] : null;
+    case "aL": return plMoved("aL") >= T ? [LM.LAN, LM.LKN] : null;
+    case "both": return (plMoved("wR") >= T * 0.8 && plMoved("wL") >= T * 0.8) ? [LM.RWR, LM.LWR] : null;
+    case "hand": return (plMoved("wR") >= T || plMoved("wL") >= T) ? [LM.RWR, LM.LWR] : null;
+    case "foot": return (plMoved("aR") >= T || plMoved("aL") >= T) ? [LM.RAN, LM.LAN] : null;
+  }
+  return null;
+}
 function tryPoseJudgement(){
   if (G.phase !== "play" || !posePts) return;
+  plRecord();
   var now = musicNow(), off = offsetSec();
   for (var i = 0; i < G.notes.length; i++){
     var n = G.notes[i];
@@ -3933,7 +4018,9 @@ function tryPoseJudgement(){
     var win = n.win || W_GOOD; // dancer-derived notes: ±0.50s window
     if (dt < -win) break;
     if (dt > win) continue;
-    var parts = checkPose(n.move, posePts);
+    /* motion-tagged notes: moving that limb counts, and so does the pose */
+    var parts = (n.move === "MV_HAND" || n.move === "MV_FOOT") ? null : checkPose(n.move, posePts);
+    if (!parts && n.motion) parts = playerMotionParts(n.motion);
     if (!parts) continue;
     n.judged = true;
     flashSideForMove(n.move);
@@ -4522,8 +4609,11 @@ function dZoomTarget(){
   y0 -= bh * 0.16; y1 += bh * 0.08; x0 -= bwid * 0.25 + 0.02; x1 += bwid * 0.25 + 0.02;
   var bx0 = ox + x0 * dw, bx1 = ox + x1 * dw, by0 = oy + y0 * dh, by1 = oy + y1 * dh;
   var s = Math.min(w * DZ_FILL / Math.max(1, bx1 - bx0), h * DZ_FILL / Math.max(1, by1 - by0));
-  /* at least fill the whole box with picture (no black bars) */
-  s = Math.max(s, Math.min(DZ_MAX, Math.max(w / dw, h / dh)));
+  /* fill the whole box with picture (no black bars) — but only as far
+     as the dancer still fits whole: a tall clip in a wide panel keeps
+     side bars rather than losing her head and feet */
+  var sWhole = Math.min(w / Math.max(1, bx1 - bx0), h / Math.max(1, by1 - by0));
+  s = Math.max(s, Math.min(DZ_MAX, Math.max(w / dw, h / dh), sWhole));
   s = Math.max(1, Math.min(DZ_MAX, s));
   var cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
   var tx = w / 2 - cx * s, ty = h / 2 - cy * s;
@@ -4601,6 +4691,12 @@ function detectDancerEvents(p){
      big one close to it. Screen-right limbs map to the player's RIGHT
      (the player mirrors what they see), as before. */
   var vt = dancerSendVt;
+  /* landmarks are normalised separately on x and y; on a wide clip one
+     x unit is far more pixels than one y unit. Scale x by the clip's
+     aspect so torso lengths, shoulder widths and limb travel compare
+     in real proportions (the side-on check depends on it). */
+  var AR = (refVideo && refVideo.videoWidth && refVideo.videoHeight) ? refVideo.videoWidth / refVideo.videoHeight : 16 / 9;
+  p = p.map(function(pt){ return pt ? { x: pt.x * AR, y: pt.y, z: pt.z, visibility: pt.visibility } : pt; });
   var nose = p[LM.NOSE], sSR = p[LM.LSH], sSL = p[LM.RSH], wSR = p[LM.LWR], wSL = p[LM.RWR];
   var hR = p[LM.LHP], hL = p[LM.RHP], aR = p[LM.LAN], aL = p[LM.RAN];
   if (!nose || !sSR || !sSL || !wSR || !wSL || !hR || !hL || !aR || !aL) return;
@@ -4621,7 +4717,15 @@ function detectDancerEvents(p){
   var outL = aL.x < hL.x - 0.27 * L; // screen-left ankle kicked out
   var wdx = wSR.x - wSL.x, wdy = wSR.y - wSL.y;
   var heart = upR && upL && wSR.y < nose.y && wSL.y < nose.y && Math.sqrt(wdx * wdx + wdy * wdy) < 0.9 * L;
-  var cur = { jump: jump, heart: heart, both: upR && upL, cross: cross, upR: upR, upL: upL, outR: outR, outL: outL };
+  /* SIDE-ON dancer (shoulders close together for her torso length):
+     left/right, crosses, hearts and step-outs cannot be told apart
+     from the front view, and guessing them made a run of MISSes.
+     Then only side-free notes are made: jump, both hands up, and
+     "move a hand" / "move a foot" (either side counts). */
+  var swx = sSR.x - sSL.x, swy = sSR.y - sSL.y;
+  var sideOn = Math.sqrt(swx * swx + swy * swy) < 0.4 * L;
+  if (sideOn){ heart = false; cross = false; outR = false; outL = false; }
+  var cur = { jump: jump, heart: heart, both: upR && upL, cross: cross, upR: upR && !sideOn, upL: upL && !sideOn, outR: outR, outL: outL };
   var prev = dancerPrev || {};
   dancerPrev = cur;
   /* limb positions relative to the hips, in torso lengths, for the motion fill */
@@ -4630,7 +4734,7 @@ function detectDancerEvents(p){
   if (!dancerSlotLimbs) dancerSlotLimbs = limbs;
   var gap = vt - dancerLastEventVt;
   if (gap < 0.4) return; // one note per 0.4 s of video time at most
-  var mv = null;
+  var mv = null, motion = null;
   if (cur.jump && !prev.jump) mv = "JUMP";
   else if (cur.heart && !prev.heart) mv = "HEART";
   else if (cur.both && !prev.both) mv = "BH";
@@ -4645,11 +4749,17 @@ function detectDancerEvents(p){
     var mWR = d(limbs.wR, s0.wR), mWL = d(limbs.wL, s0.wL), mAR = d(limbs.aR, s0.aR), mAL = d(limbs.aL, s0.aL);
     var top = Math.max(mWR, mWL, mAR, mAL);
     if (top >= 0.18){ // she really moved
-      if (mWR >= top * 0.6 && mWL >= top * 0.6 && Math.max(mWR, mWL) === top) mv = "BH";
-      else if (top === mWR) mv = "RH";
-      else if (top === mWL) mv = "LH";
-      else if (top === mAR) mv = "RF";
-      else mv = "LF";
+      /* these notes are judged by MOVING that limb (any direction),
+         not by a pose — see playerMotionParts */
+      if (sideOn){
+        if (top === mWR || top === mWL){ mv = "MV_HAND"; motion = "hand"; }
+        else { mv = "MV_FOOT"; motion = "foot"; }
+      }
+      else if (mWR >= top * 0.6 && mWL >= top * 0.6 && Math.max(mWR, mWL) === top){ mv = "BH"; motion = "both"; }
+      else if (top === mWR){ mv = "RH"; motion = "wR"; }
+      else if (top === mWL){ mv = "LH"; motion = "wL"; }
+      else if (top === mAR){ mv = "RF"; motion = "aR"; }
+      else { mv = "LF"; motion = "aL"; }
     }
     else if (cur.heart) mv = "HEART";   // holding a pose
     else if (cur.both) mv = "BH";
@@ -4664,7 +4774,7 @@ function detectDancerEvents(p){
      double-speed catch-up at the start) is skipped instead of being
      dropped on the line as an unavoidable MISS */
   if (dancerSendAhead && (t + offsetSec()) - musicNow() < 0.6) return;
-  G.notes.push({ t: t, judged: false, el: null, move: mv, dancer: true, win: DW_GOOD, section: "ダンサー" });
+  G.notes.push({ t: t, judged: false, el: null, move: mv, motion: motion, dancer: true, win: DW_GOOD, section: "ダンサー" });
 }
 var dancerSlotLimbs = null;
 /* ---- match meter: joint-angle similarity, dancer vs player ---- */
