@@ -2787,6 +2787,7 @@ function applyRotateMode(){
    the hand-drawn sketch layout. Portrait keeps the main-picture +
    wipe layout. Entering split also drops any PiP swap (.cam-main):
    with both panels equal there is nothing to swap. */
+var wideZoomPrev = null;
 function updateSplitLayout(){
   /* Phones keep DDR mode: the video owns the whole stage and the
      camera stays detection-only (or a small optional wipe via
@@ -2805,6 +2806,10 @@ function updateSplitLayout(){
              window.innerWidth >= 1024;
   var changed = wide !== st.classList.contains("wide");
   st.classList.toggle("wide", wide);
+  if (changed){
+    if (wide){ wideZoomPrev = camZoomLevel; if (camZoomLevel < 1){ camZoomLevel = 1; } }
+    else if (wideZoomPrev !== null){ camZoomLevel = wideZoomPrev; wideZoomPrev = null; }
+  }
   var app = document.querySelector(".app");
   if (app) app.classList.toggle("wide-on", wide);
   if (changed){
