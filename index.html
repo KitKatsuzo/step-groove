@@ -1291,10 +1291,72 @@
       .app.playing .stage.wide #playSide{ bottom:calc(clamp(110px, 17vh, 170px) + 8px); }
       .stage.playing.wide #dollWrap, .stage.playing.wide #playWarn{ bottom:calc(clamp(110px, 17vh, 170px) + 14px); }
       .app.playing .howBtn{ display:none; }
+
+      /* ---- sound toggle / latency line ---- */
+      .fxRow{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; }
+      .chipBtn{ min-height:40px; padding:6px 14px; border-radius:999px; border:1.5px solid var(--line); background:rgba(255,255,255,.06);
+        color:var(--ink); font:800 13px "M PLUS Rounded 1c",sans-serif; cursor:pointer; }
+      .chipBtn[aria-pressed="true"]{ border-color:var(--accent2); box-shadow:0 0 10px rgba(34,211,255,.35); }
+      .latInfo{ font-size:11.5px; color:var(--ink-dim); font-weight:700; }
+      /* ---- personal best on the cards ---- */
+      .songTabs .sBest{ display:block; font-size:11px; font-weight:800; color:var(--hi); margin-top:-2px; }
+      .songTabs .sBest:empty{ display:none; }
+      /* ---- result extras ---- */
+      .bestNote{ margin:4px 0 8px; padding:8px 12px; border-radius:12px; font-weight:800; font-size:14px; text-align:center;
+        background:rgba(255,225,77,.12); border:1px solid rgba(255,225,77,.5); color:var(--hi); }
+      .weakMoves{ margin:0 0 10px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,.05); border:1px solid var(--line);
+        font-size:13px; text-align:left; line-height:1.6; color:var(--ink-dim); }
+      .weakMoves b{ color:var(--ink); }
+      .shareRow{ margin-bottom:8px; }
+      /* ---- share dialog ---- */
+      #shareDlg{ position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;
+        background:rgba(5,3,20,.72); backdrop-filter:blur(4px); }
+      #shareDlg[hidden]{ display:none; }
+      #shareImg{ display:block; width:100%; max-height:58dvh; object-fit:contain; border-radius:14px; background:#0b0820; }
+      .shareSave{ display:flex; align-items:center; justify-content:center; text-decoration:none; }
+      /* ---- analysis box + bar ---- */
+      .anaBox{ margin-top:10px; padding:10px 12px; border-radius:12px; background:rgba(34,211,255,.06); border:1px solid rgba(34,211,255,.35); }
+      .anaState{ margin:0 0 8px; font-size:12px; line-height:1.55; color:var(--ink-dim); }
+      .anaState b{ color:var(--good); }
+      #anaBar{ position:fixed; left:0; right:0; top:0; z-index:9500; display:flex; align-items:center; gap:12px; padding:10px 14px;
+        background:#120d33; border-bottom:2px solid var(--accent2); color:var(--ink); font-weight:800; font-size:14px; }
+      #anaBar[hidden]{ display:none; }
+      #anaBar button{ margin-left:auto; min-height:40px; padding:6px 16px; border-radius:999px; border:1.5px solid var(--bad); background:transparent; color:#fff; font-weight:800; cursor:pointer; }
+      body.sg-analyze #ytWrap{ display:block !important; position:fixed !important; left:0; right:0; top:56px; bottom:0; z-index:9400; margin:0; border-radius:0; background:#000; }
+      body.sg-analyze #ytWrap .ratio{ height:100%; padding-top:0; }
+      body.sg-analyze #ytWrap #ytPlayer, body.sg-analyze #ytWrap iframe{ position:absolute; inset:0; width:100% !important; height:100% !important; }
+      body.sg-analyze #ytWrap .swapBtn, body.sg-analyze #ytTapPlay{ display:none !important; }
+      /* ---- hit effects ---- */
+      #hitFx{ position:absolute; left:50%; bottom:27px; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; pointer-events:none; z-index:6; opacity:0; }
+      #hitFx.go{ animation:hitRing .42s ease-out; }
+      #hitFx.perfect{ box-shadow:0 0 0 2px var(--hi), 0 0 24px 8px rgba(255,225,77,.7); }
+      #hitFx.great{ box-shadow:0 0 0 2px var(--accent2), 0 0 22px 6px rgba(34,211,255,.6); }
+      #hitFx.good{ box-shadow:0 0 0 2px #b8a8ff, 0 0 16px 4px rgba(184,168,255,.45); }
+      #hitFx.miss{ box-shadow:0 0 0 2px var(--bad); }
+      @keyframes hitRing{ 0%{ opacity:1; transform:scale(1);} 100%{ opacity:0; transform:scale(14,5);} }
+      .stage.playing.fx-perfect{ box-shadow:inset 0 0 0 3px rgba(255,225,77,.85), inset 0 0 60px rgba(255,225,77,.35); }
+      .stage.playing.fx-great{ box-shadow:inset 0 0 0 3px rgba(34,211,255,.75), inset 0 0 50px rgba(34,211,255,.25); }
+      .stage.playing.fx-miss{ box-shadow:inset 0 0 0 3px rgba(255,77,109,.55); }
+      .stage.playing{ transition:box-shadow .18s ease-out; }
+      .judgeLine.flash{ background:#fff; box-shadow:0 0 14px #fff; }
+      @media (prefers-reduced-motion:reduce){ #hitFx.go{ animation:none; } .stage.playing{ transition:none; } }
     </style>
   </head>
   <body>
 
+
+    <div id="shareDlg" role="dialog" aria-modal="true" aria-label="共有カード" hidden>
+      <div class="howCard shareCard">
+        <div class="howHead"><h2>共有カード</h2><button type="button" id="shareClose" aria-label="閉じる">✕</button></div>
+        <img id="shareImg" alt="結果の共有カード" />
+        <div class="howBar">
+          <button type="button" id="shareGo" class="howPlay">📤 共有する</button>
+          <a id="shareSave" class="howOk shareSave" download="step-groove.png">💾 画像を保存</a>
+        </div>
+        <p class="howNote" id="shareNote"></p>
+      </div>
+    </div>
+    <div id="anaBar" hidden><span id="anaText">解析中…</span><button type="button" id="anaStop">中止</button></div>
     <div id="howDlg" role="dialog" aria-modal="true" aria-labelledby="howTitle" hidden>
       <div class="howCard">
         <div class="howHead"><h2 id="howTitle">遊び方</h2><button type="button" id="howClose" aria-label="閉じる">✕</button></div>
@@ -1418,6 +1480,7 @@
           <div id="lane" role="button" aria-label="タップでステップ">
             <div id="comboBig"><div class="num" id="comboNum">0</div><div class="lbl">COMBO</div></div>
             <div class="judgeLine"></div>
+            <div id="hitFx"></div>
             <div id="judgePop"></div>
             <div id="countOverlay"></div>
           </div>
@@ -1487,6 +1550,10 @@
             <input type="url" id="ytUrl" inputmode="url" placeholder="YouTubeのURLを貼る（youtu.be / watch?v= など）" />
             <button type="button" class="btn primary" id="ytLoadBtn">動画を読み込む</button>
           </div><span class="customHint">自分のYouTube</span></div>
+          <div class="anaBox" id="anaBox">
+            <p class="anaState" id="anaState">YouTubeの曲は、骨格の解析データがあると「すぐ遊べる」曲と同じ骨格判定になります。</p>
+            <button type="button" class="btn" id="anaBtn">🎥 この動画を解析する（パソコンのChrome）</button>
+          </div>
           <div class="customRow"><div class="row">
             <label class="fileBtn" for="videoFile">動画ファイルを選ぶ</label>
             <input type="file" id="videoFile" accept="video/*" />
@@ -1499,6 +1566,10 @@
           <button type="button" class="speedBtn" data-rate="0.5" aria-pressed="false">0.5倍</button>
           <button type="button" class="speedBtn" data-rate="0.75" aria-pressed="false">0.75倍</button>
           <button type="button" class="speedBtn active" data-rate="1" aria-pressed="true">1.0倍</button>
+        </div>
+        <div class="fxRow">
+          <button type="button" id="sfxBtn" class="chipBtn" aria-pressed="true">🔔 判定音：ON</button>
+          <span class="latInfo" id="latInfo">カメラ遅れの自動補正：準備中</span>
         </div>
         <details class="moreDetails"><summary>くわしく（判定のしくみ・タイミング調整・カメラ設定）</summary>
         <p id="songInfo" style="font-size:13px; line-height:1.6; margin:10px 0 0;"><strong>既定は組み込みプリセット「恋ダンス（動画ファイル）」です</strong>（約48秒のクリップをWeb配信用に圧縮して同梱済み。ファイル選択なしで、下の「動画ファイル」方式のまま▶スタートを押せばそのまま遊べます）。もう1つの組み込みプリセット「女々しくて（短い）」は、2人で同期して踊る「女々しくて」の動画を左側のダンサー1人にクロップした約48秒のクリップです。自分のダンス動画ファイルを選んで差し替えることもできます。「恋」「女々しくて」「好きすぎて滅」「恋するフォーチュンクッキー（フル）」はYouTube動画を読み込んでからスタートしてください（スタートと同時にYouTubeも再生開始します）。</p>
@@ -1558,6 +1629,12 @@
           <div class="cell"><div class="k">GREAT</div><div class="v" id="rGreat">0</div></div>
           <div class="cell"><div class="k">GOOD</div><div class="v" id="rGood">0</div></div>
           <div class="cell"><div class="k">MISS</div><div class="v" id="rMiss">0</div></div>
+        </div>
+        <div id="bestNote" class="bestNote" hidden></div>
+        <div id="weakMoves" class="weakMoves" hidden></div>
+        <div class="row shareRow">
+          <button type="button" class="btn" id="shareBtn" style="flex:1;">📸 共有カードを作る</button>
+          <button type="button" class="btn" id="logCopyBtn" style="flex:1;">📋 プレイ記録をコピー</button>
         </div>
         <div class="row">
           <button type="button" class="btn primary" id="retryBtn" style="flex:1;">もう一度</button>
@@ -2065,6 +2142,8 @@ function applyJudge(kind, note){
   if (G.combo > G.maxCombo) G.maxCombo = G.combo;
   if (note && note.el){ note.el.classList.add(kind === "miss" ? "missed" : "hitDone"); }
   updateStats();
+  try { hitFx(kind); } catch(e){}
+  try { logMove(note, kind); } catch(e){}
 }
 /* ================= model doll =================
    The doll is the BIG translucent guide figure overlaid on the camera
@@ -2318,7 +2397,7 @@ function frame(){
       var p = 1 - dt / TRAVEL;
       n.el.style.top = (p * jy) + "px";
     }
-    if (!n.judged && dt < -(n.win || W_GOOD)){
+    if (!n.judged && dt < -((n.win || W_GOOD) + camLatSec())){
       n.judged = true; applyJudge("miss", n);
     }
   }
@@ -2391,6 +2470,7 @@ function clearNoteEls(){
    length, so the already-flowing notes never jump or restart. */
 function extendChart(newDur){
   if (!(newDur > G.duration)) return;
+  if (ytPoseOn()){ G.duration = newDur; return; } // notes come from the analysed dancer, not the phrase chart
   var now = musicNow(), off = offsetSec();
   var fresh = makeChart(newDur);
   for (var i = 0; i < fresh.length; i++){
@@ -2908,6 +2988,7 @@ function finishGame(){
   var rank = clearRate < 0 ? "—" : clearRate >= 80 ? "S" : clearRate >= 60 ? "A" : clearRate >= 40 ? "B" : clearRate >= 20 ? "C" : "D";
   $("rankBig").textContent = rank;
   $("clearMsg").textContent = clearRate < 0 ? "クリア率 --%（判定された動作がありませんでした）" : "クリア率 " + clearRate + "%（" + judgedN + "動作中）";
+  try { onResult(clearRate, rank); } catch(e){}
   $("rScore").textContent = G.score.toLocaleString("ja-JP");
   $("rCombo").textContent = G.maxCombo;
   $("rPerfect").textContent = G.counts.perfect;
@@ -4095,15 +4176,26 @@ function tryPoseJudgement(){
   for (var i = 0; i < G.notes.length; i++){
     var n = G.notes[i];
     if (n.judged) continue;
-    var dt = now - (n.t + off);
+    /* the skeleton arrives camLatSec() after the player actually moved:
+       judge the moment of the MOVE, not the moment of the result */
+    var dt = now - camLatSec() - (n.t + off);
     var win = n.win || W_GOOD; // dancer-derived notes: ±0.50s window
     if (dt < -win) break;
     if (dt > win) continue;
     /* motion-tagged notes: moving that limb counts, and so does the pose */
     var parts = (n.move === "MV_HAND" || n.move === "MV_FOOT") ? null : checkPose(n.move, posePts);
+    var viaPose = !!parts;
     if (!parts && n.motion) parts = playerMotionParts(n.motion);
-    if (!parts) continue;
+    if (!parts){ n._hold = 0; continue; }
+    /* a POSE must hold for 2 skeleton frames in a row (one noisy frame
+       neither hits nor is lost); the hit time is the FIRST of them */
+    if (viaPose){
+      if (!n._hold){ n._hold = 1; n._holdDt = dt; continue; }
+      n._hold++;
+      dt = n._holdDt;
+    }
     n.judged = true;
+    latLearn(dt);
     flashSideForMove(n.move);
     poseHiParts = parts; poseHiUntil = performance.now() + 450;
     var bg = $("bodyGuide");
@@ -4345,8 +4437,8 @@ function aheadReady(){
    visible video time (within 0.5 s), drawn once per new pose */
 var dancerShownRef = null;
 function dancerPresent(){
-  if (G.mode !== "video" || (G.phase !== "play" && G.phase !== "count") || !refVideo) return;
-  var cur = refVideo.currentTime || 0, best = null;
+  if ((G.mode !== "video" && !ytPoseOn()) || (G.phase !== "play" && G.phase !== "count") || !refVideo) return;
+  var cur = ytPoseOn() ? ytNowVt() : (refVideo.currentTime || 0), best = null;
   for (var i = 0; i < dancerBuf.length; i++){
     var e = dancerBuf[i];
     if (e.vt <= cur + 0.04 && (!best || e.vt >= best.vt)) best = e;
@@ -4447,6 +4539,7 @@ function schedTick(){
     dancerFail("ダンサー骨格の推論が応答しません");
   }
   try { aheadSync(); } catch(e){ aheadBroken = true; }
+  try { ytPoseTick(); } catch(e){}
   var wantCam = camOn && !!poseDetector && poseInitDone && !poseFailed;
   var wantDan = dancerWanted();
   if (!wantCam && !wantDan) return;
@@ -4475,6 +4568,7 @@ function sendCamPose(){
   var settle = function(){
     if (seq !== poseSendSeq) return; // superseded / discarded instance
     poseBusy = false;
+    var inf = performance.now() - nowMs; poseInferMs = poseInferMs ? poseInferMs * 0.85 + inf * 0.15 : inf;
     poseCooldownUntil = performance.now() + inferCooldown(performance.now() - nowMs);
   };
   if (p && p.then) p.then(settle, settle);
@@ -4752,6 +4846,381 @@ setTimeout(function(){ try { if (G.mode === "video") prepareDancerPose(); } catc
   }, tries ? 500 : 2500);
 })(0);
 
+
+/* ================= feel & progress (calibration, hold, sound, log, bests, share) ================= */
+/* --- camera latency: measured inference time + a small capture delay,
+   refined from where the player's hits actually land. If hits keep
+   landing late on average, the player is not late — the pipeline is:
+   the median residual of recent camera hits nudges latAdj, remembered
+   on this device. --- */
+var poseInferMs = 0, latAdj = 0, latRes = [];
+try { var la0 = parseFloat(localStorage.getItem("sg_latadj")); if (isFinite(la0)) latAdj = Math.max(-0.1, Math.min(0.2, la0)); } catch(e){}
+function camLatSec(){
+  if (!camOn || !posePts) return 0;
+  return Math.max(0, Math.min(0.35, (poseInferMs || 60) / 1000 + 0.05 + latAdj));
+}
+function latLearn(dt){
+  if (!camOn) return;
+  latRes.push(dt); if (latRes.length > 24) latRes.shift();
+  if (latRes.length >= 8 && latRes.length % 4 === 0){
+    var a = latRes.slice().sort(function(x, y){ return x - y; }), med = a[a.length >> 1];
+    latAdj = Math.max(-0.1, Math.min(0.2, latAdj + med * 0.3));
+    latRes = latRes.slice(-8).map(function(v){ return v - med * 0.3; });
+    try { localStorage.setItem("sg_latadj", latAdj.toFixed(3)); } catch(e){}
+  }
+  showLat();
+}
+function showLat(){
+  var el = $("latInfo"); if (!el) return;
+  el.textContent = "カメラ遅れの自動補正：" + Math.round(((poseInferMs || 60) / 1000 + 0.05 + latAdj) * 1000) + "ms（遊ぶほど合っていきます）";
+}
+showLat();
+
+/* --- hit sound (Web Audio, made on the fly — no files) + flash --- */
+var sfxOn = true, sfxCtx = null;
+try { if (localStorage.getItem("sg_sfx") === "0") sfxOn = false; } catch(e){}
+function syncSfxBtn(){ var b = $("sfxBtn"); if (!b) return; b.textContent = "🔔 判定音：" + (sfxOn ? "ON" : "OFF"); b.setAttribute("aria-pressed", sfxOn ? "true" : "false"); }
+syncSfxBtn();
+$("sfxBtn").addEventListener("click", function(){ sfxOn = !sfxOn; try { localStorage.setItem("sg_sfx", sfxOn ? "1" : "0"); } catch(e){} syncSfxBtn(); sfxWake(); if (sfxOn) tone([[880, 0, .08]], "triangle", .12); });
+function sfxWake(){
+  try {
+    if (!sfxCtx){ var AC = window.AudioContext || window.webkitAudioContext; if (AC) sfxCtx = new AC(); }
+    if (sfxCtx && sfxCtx.state === "suspended"){ var r = sfxCtx.resume(); if (r && r.catch) r.catch(function(){}); }
+  } catch(e){}
+}
+document.addEventListener("pointerdown", sfxWake, true); // any tap (start included) unlocks audio
+function tone(parts, type, vol){
+  if (!sfxOn || !sfxCtx || sfxCtx.state !== "running") return;
+  var t0 = sfxCtx.currentTime;
+  parts.forEach(function(p){
+    var o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(p[0], t0 + p[1]);
+    g.gain.setValueAtTime(0.0001, t0 + p[1]);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + p[1] + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + p[1] + p[2]);
+    o.connect(g); g.connect(sfxCtx.destination);
+    o.start(t0 + p[1]); o.stop(t0 + p[1] + p[2] + 0.02);
+  });
+}
+var fxTimer = 0;
+function hitFx(kind){
+  if (kind === "perfect") tone([[1318.5, 0, .09], [1760, .05, .14]], "triangle", .16);
+  else if (kind === "great") tone([[1046.5, 0, .12]], "triangle", .14);
+  else if (kind === "good") tone([[784, 0, .1]], "sine", .1);
+  else tone([[150, 0, .16]], "square", .045);
+  var r = $("hitFx");
+  if (r){ r.className = ""; void r.offsetWidth; r.className = "go " + kind; }
+  var st = $("stage");
+  if (st){
+    st.classList.remove("fx-perfect", "fx-great", "fx-miss");
+    if (kind === "perfect" || kind === "great" || kind === "miss") st.classList.add("fx-" + kind);
+    clearTimeout(fxTimer); fxTimer = setTimeout(function(){ st.classList.remove("fx-perfect", "fx-great", "fx-miss"); }, 170);
+  }
+  if (kind !== "miss"){ var jl = document.querySelector("#lane .judgeLine"); if (jl){ jl.classList.add("flash"); setTimeout(function(){ jl.classList.remove("flash"); }, 120); } }
+}
+
+/* --- play log: per-move results, this play and all plays (on this device) --- */
+var playLog = {}, allLog = {};
+try { allLog = JSON.parse(localStorage.getItem("sg_log") || "{}") || {}; } catch(e){ allLog = {}; }
+function logMove(note, kind){
+  if (!note || !note.move) return;
+  var k = note.move;
+  [playLog, allLog].forEach(function(L){ var e = L[k] || (L[k] = { n: 0, miss: 0, perfect: 0, great: 0, good: 0 }); e.n++; e[kind] = (e[kind] || 0) + 1; });
+}
+function saveLog(){ try { localStorage.setItem("sg_log", JSON.stringify(allLog)); } catch(e){} }
+function weakList(L, minN){
+  return Object.keys(L).filter(function(k){ return L[k].n >= minN; })
+    .map(function(k){ return { k: k, n: L[k].n, miss: L[k].miss, rate: L[k].miss / L[k].n }; })
+    .filter(function(x){ return x.miss > 0; })
+    .sort(function(a, b){ return b.rate - a.rate || b.n - a.n; });
+}
+function moveName(k){ return (MOVES[k] && MOVES[k].short) || k; }
+
+/* --- personal bests: per song card × speed, on this device --- */
+var curSongKey = "", curSongTitle = "";
+function activeCardId(){ var a = document.querySelector(".songTabs .songCard.active"); return a ? a.id : ""; }
+function songKeyNow(){
+  var id = activeCardId(); if (id) return id;
+  if (G.mode === "yt" && ytVideoId) return "yt:" + ytVideoId;
+  var fn = $("videoFileName"); return "file:" + (fn ? fn.textContent : "");
+}
+function songTitleNow(){
+  var id = activeCardId();
+  if (id){ var t = document.querySelector("#" + id + " .sTitle"); var nm = t ? t.textContent : ""; var yt = document.querySelector("#" + id + " .badge.yt"); return nm + (yt ? "（フル）" : ""); }
+  return G.mode === "yt" ? "YouTube動画" : "自分の動画";
+}
+var bests = {};
+try { bests = JSON.parse(localStorage.getItem("sg_best") || "{}") || {}; } catch(e){ bests = {}; }
+function bestKey(songKey, rate){ return songKey + "@" + rate; }
+function refreshBestLabels(){
+  SONG_CARD_IDS.forEach(function(id){
+    var card = $(id); if (!card) return;
+    var el = card.querySelector(".sBest");
+    if (!el){ el = document.createElement("span"); el.className = "sBest"; card.appendChild(el); }
+    var b = bests[bestKey(id, playRate)];
+    el.textContent = b ? "ベスト " + b.score.toLocaleString("ja-JP") + "（" + b.rank + "）" + (playRate !== 1 ? " " + rateLabel(playRate) : "") : "";
+  });
+}
+refreshBestLabels();
+document.addEventListener("click", function(e){ if (e.target && e.target.closest && e.target.closest(".speedBtn")) setTimeout(refreshBestLabels, 0); });
+document.addEventListener("click", function(e){
+  if (e.target && e.target.closest && e.target.closest("#startBtn, #retryBtn")){ curSongKey = songKeyNow(); curSongTitle = songTitleNow(); playLog = {}; }
+}, true);
+var lastResult = null;
+function onResult(clearRate, rank){
+  saveLog();
+  var key = bestKey(curSongKey || songKeyNow(), playRate);
+  var prev = bests[key], isNew = !prev || G.score > prev.score;
+  lastResult = { title: curSongTitle || songTitleNow(), rank: rank, clearRate: clearRate, score: G.score, maxCombo: G.maxCombo,
+    perfect: G.counts.perfect, great: G.counts.great, good: G.counts.good, miss: G.counts.miss, rate: playRate, isNew: isNew, prev: prev };
+  if (isNew && G.score > 0){ bests[key] = { score: G.score, rank: rank, clearRate: clearRate, at: Date.now() }; try { localStorage.setItem("sg_best", JSON.stringify(bests)); } catch(e){} }
+  var bn = $("bestNote");
+  if (bn){
+    if (isNew && G.score > 0){ bn.hidden = false; bn.textContent = prev ? "🏆 自己ベスト更新！（前回 " + prev.score.toLocaleString("ja-JP") + "点）" : "🏆 初記録！ この曲・速度の自己ベストになりました"; }
+    else if (prev){ bn.hidden = false; bn.textContent = "自己ベスト " + prev.score.toLocaleString("ja-JP") + "点（" + prev.rank + "）まであと " + (prev.score - G.score).toLocaleString("ja-JP") + "点"; }
+    else bn.hidden = true;
+  }
+  var wm = $("weakMoves");
+  if (wm){
+    var w = weakList(playLog, 2).slice(0, 3);
+    if (w.length){ wm.hidden = false; wm.innerHTML = "<b>苦手だった動き</b>：" + w.map(function(x){ return escHtml(moveName(x.k)) + " " + x.miss + "/" + x.n + "回MISS"; }).join("、 "); }
+    else wm.hidden = true;
+  }
+  refreshBestLabels();
+}
+function escHtml(t){ return String(t).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+$("logCopyBtn").addEventListener("click", function(){
+  var data = { app: "STEP GROOVE", at: new Date().toLocaleString("ja-JP"), latencyMs: Math.round(camLatSec() * 1000), latAdj: latAdj,
+    thisPlay: playLog, allPlays: allLog, weakAll: weakList(allLog, 5).slice(0, 8) };
+  var txt = JSON.stringify(data, null, 1), btn = this;
+  var done = function(ok){ btn.textContent = ok ? "✅ コピーしました" : "コピーできませんでした"; setTimeout(function(){ btn.textContent = "📋 プレイ記録をコピー"; }, 1800); };
+  try { navigator.clipboard.writeText(txt).then(function(){ done(true); }, function(){ done(false); }); } catch(e){ done(false); }
+});
+
+/* --- share card: a 1080x1350 image of the result --- */
+function drawShareCard(r){
+  var W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  var c = cv.getContext("2d");
+  var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#2a0f4a"); g.addColorStop(.55, "#0b0820"); g.addColorStop(1, "#06253a");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.strokeStyle = "rgba(255,255,255,.05)"; c.lineWidth = 2;
+  for (var x = 0; x <= W; x += 60){ c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  for (var y = 0; y <= H; y += 60){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  var disp = '"Dela Gothic One","M PLUS Rounded 1c",sans-serif', body = '"M PLUS Rounded 1c",sans-serif';
+  c.textAlign = "center"; c.textBaseline = "alphabetic";
+  c.font = "84px " + disp; c.fillStyle = "#fff"; c.fillText("STEP", W / 2 - 170, 170);
+  var tg = c.createLinearGradient(W / 2 - 60, 0, W / 2 + 330, 0); tg.addColorStop(0, "#ff2e93"); tg.addColorStop(.55, "#b44dff"); tg.addColorStop(1, "#22d3ff");
+  c.fillStyle = tg; c.fillText("GROOVE", W / 2 + 140, 170);
+  c.font = "800 50px " + body; c.fillStyle = "#f5f2ff";
+  var title = r.title.length > 18 ? r.title.slice(0, 17) + "…" : r.title;
+  c.fillText(title, W / 2, 270);
+  c.font = "700 34px " + body; c.fillStyle = "#aaa4d8"; c.fillText(rateLabel(r.rate) + "でプレイ", W / 2, 320);
+  var rg = c.createLinearGradient(0, 360, 0, 680); rg.addColorStop(0, "#ffe14d"); rg.addColorStop(1, "#ff2e93");
+  c.shadowColor = "rgba(255,46,147,.6)"; c.shadowBlur = 50;
+  c.font = "320px " + disp; c.fillStyle = rg; c.fillText(r.rank, W / 2, 660);
+  c.shadowBlur = 0;
+  c.font = "800 64px " + body; c.fillStyle = "#fff"; c.fillText("クリア率 " + (r.clearRate < 0 ? "--" : r.clearRate) + "%", W / 2, 780);
+  c.font = "800 46px " + body; c.fillStyle = "#ffe14d"; c.fillText(r.score.toLocaleString("ja-JP") + " 点" + (r.isNew && r.score > 0 ? "  🏆自己ベスト" : ""), W / 2, 860);
+  var cells = [["PERFECT", r.perfect, "#ffe14d"], ["GREAT", r.great, "#22d3ff"], ["GOOD", r.good, "#b8a8ff"], ["MISS", r.miss, "#ff4d6d"]];
+  cells.forEach(function(cl, i){
+    var cx = 150 + i * 260, cy = 990;
+    c.fillStyle = "rgba(255,255,255,.07)"; c.beginPath(); if (c.roundRect) c.roundRect(cx - 115, cy - 75, 230, 150, 24); else c.rect(cx - 115, cy - 75, 230, 150); c.fill();
+    c.font = "800 30px " + body; c.fillStyle = cl[2]; c.fillText(cl[0], cx, cy - 20);
+    c.font = "800 58px " + body; c.fillStyle = "#fff"; c.fillText(String(cl[1]), cx, cy + 50);
+  });
+  c.font = "700 36px " + body; c.fillStyle = "#aaa4d8"; c.fillText("最大コンボ " + r.maxCombo, W / 2, 1150);
+  c.font = "700 30px " + body; c.fillStyle = "#7f78b8";
+  c.fillText(new Date().toLocaleDateString("ja-JP") + "  ・  " + location.host + location.pathname.replace(/index\.html$/, ""), W / 2, 1270);
+  return cv;
+}
+var shareBlob = null, shareUrl = "";
+$("shareBtn").addEventListener("click", function(){
+  if (!lastResult) return;
+  var go = function(){
+    var cv = drawShareCard(lastResult);
+    cv.toBlob(function(b){
+      shareBlob = b; if (shareUrl) URL.revokeObjectURL(shareUrl); shareUrl = URL.createObjectURL(b);
+      $("shareImg").src = shareUrl; $("shareSave").href = shareUrl;
+      $("shareSave").setAttribute("download", "step-groove-" + lastResult.rank + ".png");
+      var can = false;
+      try { can = !!(navigator.canShare && navigator.canShare({ files: [new File([b], "step-groove.png", { type: "image/png" })] })); } catch(e){}
+      $("shareGo").hidden = !can;
+      $("shareNote").textContent = can ? "" : "このブラウザは画像の直接共有に対応していません。「画像を保存」してからSNSに投稿してください。";
+      $("shareDlg").hidden = false;
+    }, "image/png");
+  };
+  try { Promise.all([document.fonts.load('320px "Dela Gothic One"'), document.fonts.load('800 50px "M PLUS Rounded 1c"')]).then(go, go); } catch(e){ go(); }
+});
+$("shareGo").addEventListener("click", function(){
+  if (!shareBlob || !lastResult) return;
+  var f = new File([shareBlob], "step-groove.png", { type: "image/png" });
+  var text = "STEP GROOVE「" + lastResult.title + "」ランク" + lastResult.rank + "・クリア率" + lastResult.clearRate + "%・" + lastResult.score.toLocaleString("ja-JP") + "点！";
+  try { navigator.share({ files: [f], text: text, url: location.href.split("#")[0] }).catch(function(){}); } catch(e){}
+});
+$("shareClose").addEventListener("click", function(){ $("shareDlg").hidden = true; });
+$("shareDlg").addEventListener("click", function(e){ if (e.target === $("shareDlg")) $("shareDlg").hidden = true; });
+
+/* ================= YouTube songs: skeleton judging from pre-analysed pose data =================
+   An embedded YouTube video's pixels cannot be read, so its dancer is
+   analysed ONCE, ahead of time, and the result is shipped as data:
+   poses/<videoId>.json next to index.html (or kept on this device after
+   an analysis run). During play those frames are fed — 3 s ahead of the
+   video — through the same pipeline as the built-in clips: move notes
+   from the dancer, side-on handling, ~0.5 s fill, match meter.
+   The analysis itself runs in the page: PC Chrome shares THIS tab
+   (screen capture of our own page, nothing is downloaded), the video
+   plays once at 1x, and the dancer is read from the captured picture.
+   Data format v1: { v:1, id, aspect, frames:[[t, x,y,vis ×13]...] }
+   with x/y/vis ×1000 for the 13 points below. */
+var YTP_IDX = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+var ytPose = null, ytPoseFor = "", ytPoseRun = false, ytPoseI = 0, dancerAR = 0;
+function ytNowVt(){ try { var v = ytPlayer && ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0; return (typeof v === "number" && isFinite(v)) ? v : 0; } catch(e){ return 0; } }
+function ytPoseOn(){ return G.mode === "yt" && !!ytPose && ytPoseFor === ytVideoId; }
+function ytPoseState(msg){ var el = $("anaState"); if (el) el.innerHTML = msg; }
+function ytPoseLoad(id){
+  ytPose = null; ytPoseFor = "";
+  if (!id) return;
+  var use = function(d, where){
+    if (!d || !d.frames || !d.frames.length || id !== ytVideoId) return false;
+    ytPose = d; ytPoseFor = id;
+    ytPoseState("<b>骨格判定データあり</b>（" + where + "・" + d.frames.length + "フレーム）：この動画はダンサーの骨格で判定します。");
+    return true;
+  };
+  try { var raw = localStorage.getItem("sg_pose_" + id); if (raw && use(JSON.parse(raw), "この端末で解析")) return; } catch(e){}
+  ytPoseState("この動画の骨格データを探しています…");
+  fetch("poses/" + id + ".json", { cache: "no-cache" }).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+    if (!use(d, "同梱データ")) ytPoseState("この動画には骨格データがありません（BPMの譜面で判定）。パソコンのChromeで「解析する」と、骨格判定になります。");
+  }).catch(function(){ ytPoseState("この動画には骨格データがありません（BPMの譜面で判定）。パソコンのChromeで「解析する」と、骨格判定になります。"); });
+}
+/* load the data whenever the YouTube video changes */
+var ytPoseWatchId = "";
+setInterval(function(){ if (G.mode === "yt" && ytVideoId && ytVideoId !== ytPoseWatchId){ ytPoseWatchId = ytVideoId; ytPoseLoad(ytVideoId); } }, 400);
+function ytPoseFrame(f){
+  var p = new Array(33);
+  for (var i = 0; i < YTP_IDX.length; i++){
+    var o = 1 + i * 3;
+    p[YTP_IDX[i]] = { x: f[o] / 1000, y: f[o + 1] / 1000, z: 0, visibility: f[o + 2] / 1000 };
+  }
+  return p;
+}
+function ytPoseTick(){
+  var playing = G.phase === "count" || G.phase === "play";
+  if (!ytPoseOn() || !playing){ if (ytPoseRun && !playing){ ytPoseRun = false; dancerAR = 0; } return; }
+  if (!ytPoseRun){
+    ytPoseRun = true; ytPoseI = 0; dancerAR = ytPose.aspect || 16 / 9;
+    clearNoteEls(); G.notes = [];
+    dancerModeState = "pending"; dancerEverResult = false; dancerPrev = null; dancerHipHist = [];
+    dancerLastEventVt = -10; dancerBuf = []; dancerShownRef = null; dancerSlotLimbs = null; matchPct = -1;
+  }
+  var now = ytNowVt(), fr = ytPose.frames;
+  if (ytPoseI > 0 && fr[ytPoseI - 1][0] > now + AHEAD_VT + 1){ // the video jumped back: rewind
+    ytPoseI = 0; while (ytPoseI < fr.length && fr[ytPoseI][0] < now) ytPoseI++;
+    dancerPrev = null; dancerHipHist = []; dancerBuf = [];
+  }
+  var lim = now + AHEAD_VT, n = 0;
+  while (ytPoseI < fr.length && fr[ytPoseI][0] <= lim && n < 40){
+    var f = fr[ytPoseI++]; n++;
+    dancerSendVt = f[0]; dancerSendAhead = true; dCropSent = null;
+    onDancerResults({ poseLandmarks: ytPoseFrame(f) });
+  }
+}
+
+/* --- the analysis run (PC Chrome: share this tab) --- */
+var ana = null;
+function anaStop(msg){
+  if (!ana) return;
+  try { clearInterval(ana.timer); } catch(e){}
+  try { ana.stream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+  try { ytPlayer.pauseVideo(); ytPlayer.unMute(); } catch(e){}
+  document.body.classList.remove("sg-analyze"); $("anaBar").hidden = true;
+  var a = ana; ana = null;
+  if (msg) ytPoseState(msg);
+  return a;
+}
+$("anaStop").addEventListener("click", function(){ anaStop("解析を中止しました。"); });
+$("anaBtn").addEventListener("click", function(){
+  if (ana) return;
+  if (G.mode !== "yt" || !ytVideoId || !ytPlayer || !ytReady){ ytPoseState("先にYouTubeの曲を選ぶか、URLを読み込んでください。"); return; }
+  if (typeof window.Pose !== "function"){ ytPoseState("骨格モデルの読み込みがまだです。数秒待ってからもう一度押してください。"); try { prepareDancerPose(); } catch(e){} return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia){ ytPoseState("このブラウザは画面の取り込みに対応していません。パソコンのChromeで開いてください。"); return; }
+  var id = ytVideoId;
+  document.body.classList.add("sg-analyze"); $("anaBar").hidden = false; $("anaText").textContent = "「このタブ」を共有してください…";
+  navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: "browser", frameRate: 30 }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" })
+  .then(function(stream){
+    var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream;
+    var cap = document.createElement("canvas"), cc = cap.getContext("2d");
+    var crop = document.createElement("canvas"), xc = crop.getContext("2d");
+    ana = { stream: stream, v: v, frames: [], busy: false, last: -1, box: null, det: null, timer: 0, id: id, aspect: 16 / 9 };
+    stream.getVideoTracks()[0].addEventListener("ended", function(){ if (ana) anaStop("画面の共有が止まったので解析を中止しました。"); });
+    var det = new window.Pose({ locateFile: function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/" + f; } });
+    det.setOptions({ modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    ana.det = det;
+    var sent = null;
+    det.onResults(function(res){
+      if (!ana || !sent) return;
+      var lm = res && res.poseLandmarks;
+      if (lm && lm.length){
+        var row = [Math.round(sent.t * 100) / 100], x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+        for (var i = 0; i < YTP_IDX.length; i++){
+          var q = lm[YTP_IDX[i]], X = sent.cx + q.x * sent.cw, Y = sent.cy + q.y * sent.ch, Vv = typeof q.visibility === "number" ? q.visibility : 1;
+          row.push(Math.round(X * 1000), Math.round(Y * 1000), Math.round(Vv * 1000));
+          if (Vv > 0.4){ if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; }
+        }
+        ana.frames.push(row);
+        if (x1 > x0) ana.box = { x0: x0, x1: x1, y0: y0, y1: y1, at: performance.now() };
+      }
+    });
+    v.play().catch(function(){});
+    det.initialize().then(function(){
+      try { ytPlayer.mute(); ytPlayer.setPlaybackRate(1); ytPlayer.seekTo(0, true); ytPlayer.playVideo(); } catch(e){}
+      var dur = 0; try { dur = ytPlayer.getDuration() || 0; } catch(e){}
+      ana.timer = setInterval(function(){
+        if (!ana || ana.busy || v.readyState < 2) return;
+        var t = ytNowVt(); var st = 1; try { st = ytPlayer.getPlayerState(); } catch(e){}
+        if (st === 0 || (dur && t >= dur - 0.2)){ // ended: finish
+          var a = anaStop(null);
+          if (a.frames.length < 20){ ytPoseState("骨格がほとんど取れませんでした。ダンサーが大きく映る動画で試してください。"); return; }
+          a.frames.sort(function(p, q){ return p[0] - q[0]; });
+          var data = { v: 1, id: a.id, aspect: Math.round(a.aspect * 1000) / 1000, made: new Date().toISOString().slice(0, 10), frames: a.frames };
+          var json = JSON.stringify(data);
+          try { localStorage.setItem("sg_pose_" + a.id, json); } catch(e){}
+          var url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+          ytPoseState("<b>解析できました（" + a.frames.length + "フレーム）</b>。この端末ではもう骨格判定で遊べます。みんなに使ってもらうには、" +
+            "<a href='" + url + "' download='" + a.id + ".json'>" + a.id + ".json を保存</a>して、GitHubの <b>poses</b> フォルダに置いてください。");
+          ytPoseLoad(a.id);
+          return;
+        }
+        if (st !== 1 || t === ana.last) return;
+        ana.last = t;
+        var ifr = document.querySelector("#ytWrap iframe"); if (!ifr) return;
+        var rc = ifr.getBoundingClientRect(), sx = v.videoWidth / window.innerWidth, sy = v.videoHeight / window.innerHeight;
+        var rw = Math.round(rc.width * sx), rh = Math.round(rc.height * sy);
+        if (rw < 50 || rh < 50) return;
+        ana.aspect = rc.width / rc.height;
+        var sc = Math.min(1, 960 / Math.max(rw, rh));
+        cap.width = Math.round(rw * sc); cap.height = Math.round(rh * sc);
+        cc.drawImage(v, rc.left * sx, rc.top * sy, rw, rh, 0, 0, cap.width, cap.height);
+        /* crop around the last dancer box (or the middle) so a small dancer is found */
+        var bx = ana.box && performance.now() - ana.box.at < 1500 ? ana.box : null, cx, cy, cw, ch;
+        if (bx){
+          ch = Math.min(1, Math.max((bx.y1 - bx.y0) * 1.9, 0.45));
+          cw = Math.min(1, Math.max((bx.x1 - bx.x0) * 2.2, ch * 0.9 * cap.height / cap.width));
+          cx = Math.max(0, Math.min(1 - cw, (bx.x0 + bx.x1) / 2 - cw / 2)); cy = Math.max(0, Math.min(1 - ch, (bx.y0 + bx.y1) / 2 - ch / 2));
+        } else { cw = Math.min(1, 1.25 * cap.height / cap.width); ch = 1; cx = (1 - cw) / 2; cy = 0; }
+        var pw = Math.round(cw * cap.width), ph = Math.round(ch * cap.height), s2 = Math.min(1.6, 512 / Math.max(pw, ph));
+        crop.width = Math.max(16, Math.round(pw * s2)); crop.height = Math.max(16, Math.round(ph * s2));
+        xc.drawImage(cap, cx * cap.width, cy * cap.height, pw, ph, 0, 0, crop.width, crop.height);
+        sent = { t: t, cx: cx, cy: cy, cw: cw, ch: ch };
+        ana.busy = true;
+        $("anaText").textContent = "解析中… " + Math.floor(t) + (dur ? " / " + Math.floor(dur) : "") + "秒（このタブを開いたままにしてください）";
+        var pr = null; try { pr = det.send({ image: crop }); } catch(e){ ana.busy = false; }
+        var fin = function(){ if (ana) ana.busy = false; };
+        if (pr && pr.then) pr.then(fin, fin); else fin();
+      }, 70);
+    }, function(){ anaStop("骨格モデルを準備できませんでした。"); });
+  }, function(){ anaStop("画面の共有が許可されなかったので、解析できませんでした。"); });
+});
+
 /* Movement-event detection on the dancer's skeleton. The dancer faces
    the camera, so their anatomical LEFT side appears on the viewer's
    RIGHT: the wrist on the screen-right of the video maps to the
@@ -4776,7 +5245,7 @@ function detectDancerEvents(p){
      x unit is far more pixels than one y unit. Scale x by the clip's
      aspect so torso lengths, shoulder widths and limb travel compare
      in real proportions (the side-on check depends on it). */
-  var AR = (refVideo && refVideo.videoWidth && refVideo.videoHeight) ? refVideo.videoWidth / refVideo.videoHeight : 16 / 9;
+  var AR = dancerAR || ((refVideo && refVideo.videoWidth && refVideo.videoHeight) ? refVideo.videoWidth / refVideo.videoHeight : 16 / 9);
   p = p.map(function(pt){ return pt ? { x: pt.x * AR, y: pt.y, z: pt.z, visibility: pt.visibility } : pt; });
   var nose = p[LM.NOSE], sSR = p[LM.LSH], sSL = p[LM.RSH], wSR = p[LM.LWR], wSL = p[LM.RWR];
   var hR = p[LM.LHP], hL = p[LM.RHP], aR = p[LM.LAN], aL = p[LM.RAN];
