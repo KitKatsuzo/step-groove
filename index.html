@@ -1030,7 +1030,7 @@
       }
       .songTabs button.songCard:hover{ border-color:#5d54b8; }
       .songTabs button.songCard:active{ transform:scale(.97); }
-      .songTabs .sTitle{ font-size:16.5px; font-weight:800; line-height:1.2; }
+      .songTabs .sTitle{ font-size:16.5px; font-weight:800; line-height:1.2; padding-right:24px; word-break:keep-all; overflow-wrap:anywhere; }
       .songTabs .sMeta{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--ink-dim); }
       .badge{ font-style:normal; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:999px; white-space:nowrap; }
       .badge.file{ background:rgba(46,230,160,.16); color:var(--good); border:1px solid rgba(46,230,160,.45); }
@@ -1048,8 +1048,20 @@
       /* ---------- custom inputs (folded) ---------- */
       details.customFold{ margin-top:12px; border-radius:14px; border:1px dashed var(--line); padding:4px 12px; }
       details.customFold > summary{
-        cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:13.5px; font-weight:800; color:var(--ink-dim);
+        cursor:pointer; min-height:56px; display:flex; align-items:center; gap:12px; font-size:13.5px; font-weight:800; color:var(--ink);
+        list-style:none;
       }
+      details.customFold > summary::-webkit-details-marker{ display:none; }
+      details.customFold > summary b{ display:block; font-size:14.5px; }
+      details.customFold > summary small{ display:block; font-size:11.5px; font-weight:700; color:var(--ink-dim); margin-top:2px; line-height:1.4; }
+      .cfIco{ flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:50%; font-size:18px; color:#fff;
+        background:linear-gradient(135deg, #ff4d6d, var(--accent)); transition:transform .2s ease; }
+      details.customFold[open] .cfIco{ transform:rotate(45deg); }
+      details.customFold{ border:1.5px dashed rgba(255,77,109,.55); background:rgba(255,77,109,.06); }
+      details.customFold.flash{ animation:cfFlash 1.2s ease; }
+      @keyframes cfFlash{ 0%,100%{ box-shadow:none; } 30%{ box-shadow:0 0 0 3px rgba(255,46,147,.6), var(--glowP); } }
+      .songTabs button.songCard.mine{ border-style:dashed; border-color:rgba(255,77,109,.6); background:rgba(255,77,109,.08); }
+      .songTabs button.songCard.mine .sTitle{ color:#ff9db0; font-size:15px; padding-right:0; white-space:nowrap; }
       details.customFold[open]{ padding-bottom:12px; }
       details.customFold .customInputs{ margin-top:4px; }
       input[type="text"], input[type="url"]{ background:rgba(0,0,0,.25); border-color:var(--line); color:var(--ink); font-size:16px; }
@@ -1239,11 +1251,71 @@
       .stage.playing.cam-main #refWrap #dZoomBtn{ display:none; }
       #refVideo, #dancerCanvas{ will-change:transform; }
       @media (prefers-reduced-motion:reduce){ #dZoomBtn{ backdrop-filter:none; } }
+
+      /* ---- how-to-play guide (optional, read aloud) ---- */
+      .howBtn{
+        display:flex; align-items:center; gap:10px; width:100%; min-height:48px; margin:0 0 10px; padding:8px 14px;
+        border-radius:14px; border:1.5px solid var(--accent2); background:rgba(34,211,255,.10); color:var(--ink);
+        font:800 14.5px "M PLUS Rounded 1c",sans-serif; cursor:pointer; text-align:left;
+      }
+      .howBtn small{ margin-left:auto; font-size:11px; font-weight:700; color:var(--ink-dim); }
+      #howDlg{ position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;
+        background:rgba(5,3,20,.72); backdrop-filter:blur(4px); }
+      #howDlg[hidden]{ display:none; }
+      .howCard{ width:min(560px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:18px 18px 14px;
+        border-radius:20px; border:1.5px solid var(--accent2); color:var(--ink);
+        background:linear-gradient(180deg, #221b55, #15113a); box-shadow:0 20px 60px rgba(0,0,0,.5), var(--glowC); }
+      .howHead{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+      .howHead h2{ margin:0; font-family:"Dela Gothic One",sans-serif; font-weight:400; font-size:22px; }
+      #howClose{ width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--ink); font-size:18px; cursor:pointer; }
+      .howList{ list-style:none; counter-reset:h; margin:0; padding:0; display:grid; gap:8px; }
+      .howList li{ counter-increment:h; position:relative; padding:10px 12px 10px 48px; border-radius:14px; background:rgba(255,255,255,.05);
+        border:1px solid transparent; font-size:13.5px; line-height:1.6; color:var(--ink-dim); transition:border-color .2s, background .2s; }
+      .howList li::before{ content:counter(h); position:absolute; left:12px; top:11px; width:26px; height:26px; border-radius:50%;
+        display:grid; place-items:center; font-weight:800; font-size:13px; color:#fff; background:linear-gradient(135deg, var(--accent), var(--accent2)); }
+      .howList li b{ display:block; color:var(--ink); font-size:14.5px; margin-bottom:2px; }
+      .howList li strong{ color:#fff; }
+      .howList li.speaking{ border-color:var(--accent2); background:rgba(34,211,255,.10); }
+      .howBar{ display:flex; gap:10px; margin-top:12px; }
+      .howBar button{ flex:1 1 0; min-height:50px; border-radius:14px; font:800 15px "M PLUS Rounded 1c",sans-serif; cursor:pointer; }
+      .howPlay{ display:flex; align-items:center; justify-content:center; gap:8px; border:1.5px solid var(--accent2); background:rgba(34,211,255,.14); color:var(--ink); }
+      .howOk{ border:none; color:#fff; background:linear-gradient(100deg, var(--accent), #b44dff); }
+      .howNote{ margin:8px 2px 0; font-size:11.5px; color:var(--ink-dim); min-height:1em; }
+
+      /* ---- PC: a taller lane so the moves visibly travel down to the line ---- */
+      .stage.playing.wide .laneWrap{ height:clamp(110px, 17vh, 170px); }
+      .stage.playing.wide #lane{ height:100%; min-height:0; }
+      .stage.playing.wide #refWrap:not([hidden]), .stage.playing.wide #ytWrap:not([hidden]),
+      .stage.playing.wide #camPane{ height:calc(100% - clamp(110px, 17vh, 170px) - 6px); }
+      .stage.playing.wide .note{ width:190px; height:26px; font-size:12px; border-radius:13px; letter-spacing:.12em; }
+      .app.playing .stage.wide #playSide{ bottom:calc(clamp(110px, 17vh, 170px) + 8px); }
+      .stage.playing.wide #dollWrap, .stage.playing.wide #playWarn{ bottom:calc(clamp(110px, 17vh, 170px) + 14px); }
+      .app.playing .howBtn{ display:none; }
     </style>
   </head>
   <body>
+
+    <div id="howDlg" role="dialog" aria-modal="true" aria-labelledby="howTitle" hidden>
+      <div class="howCard">
+        <div class="howHead"><h2 id="howTitle">遊び方</h2><button type="button" id="howClose" aria-label="閉じる">✕</button></div>
+        <ol class="howList">
+          <li data-say="カメラの置き方。スマホやパソコンを、腰から胸くらいの高さに置いて、2から3メートル離れて立ちます。頭から足先まで、全身がカメラに入るようにしてください。"><b>カメラの置き方</b>スマホやパソコンを腰〜胸の高さに置き、<strong>2〜3m離れて</strong>立ちます。頭から足先まで全身が入るように。</li>
+          <li data-say="左右は鏡のように。画面のダンサーを、鏡に映った自分だと思って真似してください。画面の右側にある手が、あなたの右手です。"><b>左右は鏡のように</b>ダンサーを鏡に映った自分だと思って真似します。<strong>画面の右側の手＝あなたの右手</strong>です。</li>
+          <li data-say="ノーツ。下のレーンを、次にやる動きが上から流れてきます。線に重なった瞬間に、同じ動きをしてください。真ん中の、つぎ、の表示でも次の動きが分かります。"><b>ノーツ（判定する動き）</b>下のレーンを次の動きが上から流れてきます。<strong>線に重なった瞬間に同じ動き</strong>をします。「つぎ▶」の表示でも先が分かります。</li>
+          <li data-say="動きの種類。右手や両手は、手首を肩の高さより上に。手を動かす、足を動かすは、左右どちらを動かしてもオーケーです。ステップは足を横に出す、ジャンプは腰を上げます。"><b>動きの種類</b>右手・両手＝手首を肩より上に。<strong>「手を動かす」「足を動かす」は左右どちらでもOK</strong>。ステップ＝足を横へ、ジャンプ＝腰を上げる。</li>
+          <li data-say="判定と結果。動きが早いか遅いかで、パーフェクト、グレート、グッド、ミスが決まります。最後に、どれだけできたかがクリア率で出て、20パーセントごとにエスからディーのランクが付きます。"><b>判定と結果</b>タイミングのずれで PERFECT／GREAT／GOOD／MISS。最後に<strong>クリア率</strong>と、20%ごとの <strong>S〜D</strong> ランクが出ます。</li>
+          <li data-say="コツ。難しいときは、再生速度を0.5倍にしてみてください。好きなユーチューブのダンス動画のURLを貼れば、その曲でも遊べます。"><b>コツ</b>難しい時は再生速度を <strong>0.5倍</strong>に。好きなYouTubeのダンス動画のURLを貼れば、その曲でも遊べます。</li>
+        </ol>
+        <div class="howBar">
+          <button type="button" id="howPlay" class="howPlay"><span aria-hidden="true">🔊</span><span id="howPlayLbl">読み上げる</span></button>
+          <button type="button" id="howOk" class="howOk">わかった</button>
+        </div>
+        <p class="howNote" id="howNote"></p>
+      </div>
+    </div>
     <div class="app">
       <h1>STEP <span class="sub">GROOVE</span></h1>
+      <button type="button" id="howBtn" class="howBtn"><span aria-hidden="true">🔊</span>遊び方の説明を聞く<small>約1分・読み上げ</small></button>
       <ol class="introGuide steps" aria-label="あそび方"><li><b>1</b>曲をえらぶ</li><li><b>2</b>カメラON<small>（任意）</small></li><li><b>3</b>スタート</li></ol>
       <p class="tagline" id="tagline">お手本動画に合わせて踊るDDR方式ダンスゲーム ／ ダンサーの動きとの一致で判定（パソコンでは自分の姿も映ります）</p>
 
@@ -1403,11 +1475,13 @@
           <button type="button" id="songKoiFile" class="songCard file"><span class="sTitle">恋ダンス</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
           <button type="button" id="songKoi" class="songCard yt"><span class="sTitle">恋ダンス</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
           <button type="button" id="songDance2" class="songCard file"><span class="sTitle">女々しくて</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
-          <button type="button" id="songSuki" class="songCard yt"><span class="sTitle">好きすぎて滅</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
-          <button type="button" id="songLilac" class="songCard file"><span class="sTitle">恋するフォーチュンクッキー</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
           <button type="button" id="songMeme" class="songCard yt"><span class="sTitle">女々しくて</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songLilac" class="songCard file"><span class="sTitle">恋する<wbr>フォーチュン<wbr>クッキー</span><span class="sMeta"><i class="badge file">すぐ遊べる</i>約48秒</span></button>
+          <button type="button" id="songFcYt" class="songCard yt"><span class="sTitle">恋する<wbr>フォーチュン<wbr>クッキー</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songSuki" class="songCard yt"><span class="sTitle">好きすぎて滅</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
+          <button type="button" id="songGangnam" class="songCard yt"><span class="sTitle">江南スタイル</span><span class="sMeta"><i class="badge yt">YouTube</i>フル</span></button>
         </div>
-        <details class="customFold"><summary>自分の動画・YouTubeのURLで遊ぶ</summary>
+        <details class="customFold" id="customFold"><summary><span class="cfIco" aria-hidden="true">＋</span><span><b>好きなYouTube動画で遊ぶ</b><small>ダンス動画のURLを貼るだけで、その曲が譜面になります（自分の動画ファイルもOK）</small></span></summary>
         <div class="customInputs" aria-label="自分の動画を使う">
           <div class="customRow"><div class="row">
             <input type="url" id="ytUrl" inputmode="url" placeholder="YouTubeのURLを貼る（youtu.be / watch?v= など）" />
@@ -1427,7 +1501,7 @@
           <button type="button" class="speedBtn active" data-rate="1" aria-pressed="true">1.0倍</button>
         </div>
         <details class="moreDetails"><summary>くわしく（判定のしくみ・タイミング調整・カメラ設定）</summary>
-        <p id="songInfo" style="font-size:13px; line-height:1.6; margin:10px 0 0;"><strong>既定は組み込みプリセット「恋ダンス（動画ファイル）」です</strong>（約48秒のクリップをWeb配信用に圧縮して同梱済み。ファイル選択なしで、下の「動画ファイル」方式のまま▶スタートを押せばそのまま遊べます）。もう1つの組み込みプリセット「女々しくて（短い）」は、2人で同期して踊る「女々しくて」の動画を左側のダンサー1人にクロップした約48秒のクリップです。自分のダンス動画ファイルを選んで差し替えることもできます。「恋」「女々しくて」「好きすぎて滅」はYouTube動画を読み込んでからスタートしてください（スタートと同時にYouTubeも再生開始します）。</p>
+        <p id="songInfo" style="font-size:13px; line-height:1.6; margin:10px 0 0;"><strong>既定は組み込みプリセット「恋ダンス（動画ファイル）」です</strong>（約48秒のクリップをWeb配信用に圧縮して同梱済み。ファイル選択なしで、下の「動画ファイル」方式のまま▶スタートを押せばそのまま遊べます）。もう1つの組み込みプリセット「女々しくて（短い）」は、2人で同期して踊る「女々しくて」の動画を左側のダンサー1人にクロップした約48秒のクリップです。自分のダンス動画ファイルを選んで差し替えることもできます。「恋」「女々しくて」「好きすぎて滅」「恋するフォーチュンクッキー（フル）」はYouTube動画を読み込んでからスタートしてください（スタートと同時にYouTubeも再生開始します）。</p>
         <div id="timelineInfo" style="margin-top:10px; padding:10px 12px; border-radius:11px; background:var(--panel2); font-size:12.5px; line-height:1.65;">
           <strong>判定の動きは「動画と判定の対応表（振り付けタイムライン）」で決まります。</strong><br />
           YouTubeの埋め込み動画は仕様上こちらから映像解析できないため、曲ごとに「動画の再生時刻 → その時ダンサーがやっている代表的な動き」をセクション単位（イントロ／Aメロ／サビなど）で手付けした対応表を持ち、判定ノーツはその対応表から生成します。判定の時刻はYouTubeの再生時刻にアンカーするので、動画と判定は同じ時計で進みます。<br />
@@ -1660,9 +1734,13 @@ var SONGS = {
   /* fcfile = 恋するフォーチュンクッキー（短い）: the user's ~48s screen
      recording, cropped to the dancer (484x578, app UI removed) and
      bundled as fortune.mp4. Video-file flow like the other two clips. */
-  fcfile:{ title:"恋するフォーチュンクッキー（短い）", bpm:122, ytId:"", offset:0 }
+  fcfile:{ title:"恋するフォーチュンクッキー（短い）", bpm:122, ytId:"", offset:0 },
+  /* gangnam = 江南スタイル（フル・YouTube）: DJ Raphi「Gangnam Style Dance」
+     Zfg1-iKDzx8（ユーザー指定、3:39、埋め込み可）。BPM 132（PSY原曲の
+     公表値）。最初の拍のオフセットは仮置き。YouTube方式。 */
+  gangnam:{ title:"江南スタイル", bpm:132, ytId:"Zfg1-iKDzx8", offset:0.3 }
 };
-var beatAdj = { koi:0, meme:0, dance2:0, suki:0, lilac:0, fcfile:0 }; // per-song ±0.1s fine-tuning, kept for the session
+var beatAdj = { koi:0, meme:0, dance2:0, suki:0, lilac:0, fcfile:0, gangnam:0 }; // per-song ±0.1s fine-tuning, kept for the session
 function effBeatOffset(){
   var s = SONGS[currentSong];
   return (s ? s.offset : 0) + (beatAdj[currentSong] || 0);
@@ -2886,7 +2964,7 @@ $("tabYt").addEventListener("click", function(){ setMode("yt"); });
    .active at any time. Every selection path (song pick, built-in
    presets, hand-picked file = none) goes through this one helper,
    so two cards can never light up together again. */
-var SONG_CARD_IDS = ["songKoiFile", "songKoi", "songDance2", "songSuki", "songLilac", "songMeme"];
+var SONG_CARD_IDS = ["songKoiFile", "songKoi", "songDance2", "songSuki", "songLilac", "songFcYt", "songMeme", "songGangnam"];
 function setActiveSongCard(elId){
   for (var i = 0; i < SONG_CARD_IDS.length; i++){
     var el = $(SONG_CARD_IDS[i]);
@@ -2899,7 +2977,7 @@ function setSong(id, keepVideo){
   BPM = SONGS[id].bpm;
   BEAT = 60 / BPM;
   DEMO_LEN = DEMO_BEATS * BEAT;
-  setActiveSongCard(id === "koi" ? "songKoi" : id === "meme" ? "songMeme" : id === "dance2" ? "songDance2" : id === "suki" ? "songSuki" : id === "lilac" ? "songLilac" : id === "fcfile" ? "songLilac" : null);
+  setActiveSongCard(id === "koi" ? "songKoi" : id === "meme" ? "songMeme" : id === "dance2" ? "songDance2" : id === "suki" ? "songSuki" : id === "lilac" ? "songFcYt" : id === "fcfile" ? "songLilac" : id === "gangnam" ? "songGangnam" : null);
   updateBeatOffLabel(); // the offset preset (and any fine-tuning) is per-song
   var tse = $("timelineSections");
   if (tse){
@@ -2948,6 +3026,8 @@ function selectFortunePreset(){
   try { prepareDancerPose(); } catch(e){ dancerFail("モデルの準備に失敗"); }
 }
 $("songLilac").addEventListener("click", function(){ selectFortunePreset(); });
+$("songFcYt").addEventListener("click", function(){ setSong("lilac"); });
+$("songGangnam").addEventListener("click", function(){ setSong("gangnam"); });
 
 /* ================= video file mode (the main source) =================
    The file is picked HERE, on the setup screen: an object URL on the
@@ -3193,6 +3273,7 @@ function loadYtFromUrlBox(){
   if (id === SONGS.koi.ytId){ setSong("koi"); return; }
   if (id === SONGS.suki.ytId){ setSong("suki"); return; }
   if (id === SONGS.lilac.ytId){ setSong("lilac"); return; }
+  if (id === SONGS.gangnam.ytId){ setSong("gangnam"); return; }
   setActiveSongCard(null); // a pasted link is not any of the song cards
   var tl = $("tagline"); if (tl) tl.textContent = "お手本動画に合わせて踊るDDR方式ダンスゲーム ／ 貼ったYouTube動画で遊びます";
   loadYtVideo(id);
@@ -5605,6 +5686,46 @@ window.__sgInit = true;
       if (!phonePortrait) return;
       rb.click(); // only when the player taps the card themselves
     }, false);
+  } catch(e){}
+})();
+</script>
+<script>
+/* how-to-play guide: opened only from its button; 読み上げる reads the
+   steps aloud (Web Speech, ja-JP) one by one and highlights the step
+   being read. Nothing starts by itself. */
+(function(){
+  try {
+    var dlg = document.getElementById("howDlg"), btn = document.getElementById("howBtn");
+    if (!dlg || !btn) return;
+    var items = Array.prototype.slice.call(dlg.querySelectorAll(".howList li"));
+    var playBtn = document.getElementById("howPlay"), lbl = document.getElementById("howPlayLbl"), note = document.getElementById("howNote");
+    var synth = window.speechSynthesis, speaking = false, idx = 0;
+    var mark = function(i){ items.forEach(function(li, k){ li.classList.toggle("speaking", k === i); }); if (items[i]) try { items[i].scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch(e){} };
+    var stop = function(){ speaking = false; try { synth && synth.cancel(); } catch(e){} mark(-1); if (lbl) lbl.textContent = "読み上げる"; };
+    var jaVoice = function(){ try { var v = synth.getVoices() || []; for (var i = 0; i < v.length; i++) if (/^ja/i.test(v[i].lang)) return v[i]; } catch(e){} return null; };
+    var sayNext = function(){
+      if (!speaking) return;
+      if (idx >= items.length){ stop(); return; }
+      mark(idx);
+      var u = new SpeechSynthesisUtterance(items[idx].getAttribute("data-say") || items[idx].textContent);
+      u.lang = "ja-JP"; u.rate = 1.05; var jv = jaVoice(); if (jv) u.voice = jv;
+      u.onend = function(){ idx++; sayNext(); };
+      u.onerror = function(){ stop(); };
+      try { synth.speak(u); } catch(e){ stop(); }
+    };
+    var open = function(){ dlg.hidden = false; if (note) note.textContent = synth ? "" : "このブラウザは読み上げに対応していません。文字でお読みください。"; try { document.getElementById("howPlay").focus(); } catch(e){} };
+    var close = function(){ stop(); dlg.hidden = true; try { btn.focus(); } catch(e){} };
+    btn.addEventListener("click", function(){ open(); if (synth){ speaking = true; idx = 0; if (lbl) lbl.textContent = "止める"; sayNext(); } });
+    playBtn.addEventListener("click", function(){
+      if (!synth) return;
+      if (speaking){ stop(); return; }
+      speaking = true; idx = 0; if (lbl) lbl.textContent = "止める"; sayNext();
+    });
+    document.getElementById("howOk").addEventListener("click", close);
+    document.getElementById("howClose").addEventListener("click", close);
+    dlg.addEventListener("click", function(e){ if (e.target === dlg) close(); });
+    document.addEventListener("keydown", function(e){ if (e.key === "Escape" && !dlg.hidden) close(); });
+    items.forEach(function(li, k){ li.addEventListener("click", function(){ if (!synth) return; stop(); speaking = true; idx = k; if (lbl) lbl.textContent = "止める"; sayNext(); }); });
   } catch(e){}
 })();
 </script>
