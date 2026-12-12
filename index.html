@@ -147,6 +147,7 @@
         white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none;
       }
       #playWarn.show{ display:block; }
+      .app.playing .stage.playing.wide #playWarn{ top:6px !important; bottom:auto !important; height:auto; }
       /* ---------- play toolbar: opt-in features, enabled AFTER play starts.
          Camera / media playback / fullscreen each have their own button here
          and are never touched by the start tap itself. ---------- */
@@ -1969,7 +1970,7 @@ function timelineSection(songId, videoTime){
    immediately (see adjustBeatOffset). */
 var SONGS = {
   koi:  { title:"恋",         bpm:158, ytId:"FN-2JcYq7KY", offset:0.4 },
-  meme: { title:"女々しくて", bpm:175, ytId:"3Bh2QnKtBJk", offset:0.3 },
+  meme: { title:"女々しくて", bpm:175, ytId:"3Bh2QnKtBJk", offset:0.3, danceStart:28.5 }, // ダンエボの録画: 0:28.5まで曲紹介・待機
   /* dance2 = the built-in video preset 女々しくて（短い）: it has no
      YouTube source and no hand-made timeline; the entry exists so the
      fallback phrase chart has a BPM / offset home while the preset is
@@ -2198,9 +2199,38 @@ var playRate = 1;
 var ratesUsed = [1];
 var anchorRate = 1;
 function musicNow(){
+  if (typeof ytHold !== "undefined" && ytHold.pos !== null) return ytHold.pos; // the YouTube video is not moving: the chart waits with it
   if (!anchorWall) return 0;
   return anchorPos + (performance.now() - anchorWall) / 1000 * anchorRate;
 }
+/* YouTube hold: the chart clock follows the video. When the video is not
+   advancing (an ad is playing, it is still loading/buffering, or it is
+   paused) the chart stops where it is, so no note runs past and no MISS
+   is counted; as soon as the video time moves again the chart snaps back
+   onto it. Only while playing in YouTube mode with a working player;
+   if the player never comes up, the chart keeps running as before. */
+var ytHold = { pos: null, lastVt: -1, lastMove: 0 };
+function ytHoldReset(){ ytHold.pos = null; ytHold.lastVt = -1; ytHold.lastMove = performance.now(); }
+function ytHoldTick(){
+  if (G.mode !== "yt" || G.phase !== "play" || !ytPlayer || !ytReady){ if (ytHold.pos !== null) ytHold.pos = null; ytHold.lastVt = -1; ytHold.lastMove = performance.now(); return; }
+  var now = performance.now(), vt = -1, st = -99;
+  try { vt = ytPlayer.getCurrentTime(); st = ytPlayer.getPlayerState(); } catch(e){ return; }
+  if (typeof vt !== "number" || !isFinite(vt)) return;
+  if (st === 0){ if (ytHold.pos !== null) ytHold.pos = null; return; } // ended: let the song finish normally
+  if (vt > ytHold.lastVt + 0.01 || vt < ytHold.lastVt - 0.5){ ytHold.lastVt = vt; ytHold.lastMove = now; }
+  var stalled = st !== 1 || now - ytHold.lastMove > 800;
+  if (stalled && ytHold.pos === null){ ytHold.pos = musicNow(); }
+  else if (!stalled && ytHold.pos !== null){ ytHold.pos = null; setAnchor(Math.max(0, vt - effBeatOffset())); }
+  /* no notes before the dancer starts moving */
+  var sg = SONGS[currentSong];
+  if (sg && sg.danceStart && sg.ytId && sg.ytId === ytVideoId){
+    for (var i = G.notes.length - 1; i >= 0; i--){
+      var n = G.notes[i];
+      if (!n.judged && n.t + effBeatOffset() < sg.danceStart){ if (n.el){ n.el.remove(); n.el = null; } G.notes.splice(i, 1); }
+    }
+  }
+}
+setInterval(ytHoldTick, 50);
 function setAnchor(pos){
   var nowMs = performance.now();
   anchorPos = Math.max(0, pos);
