@@ -553,6 +553,19 @@
         font-size:11.5px; font-weight:900; letter-spacing:.06em;
       }
       #sideStopBtn:active{ background:var(--bad); color:#fff; }
+      #sidePauseBtn{
+        flex:none; min-height:36px; padding:6px 10px; border-radius:10px; cursor:pointer;
+        border:2px solid #4be1ff; background:rgba(0,0,0,.35); color:#8eeeff;
+        font-size:11.5px; font-weight:900; letter-spacing:.04em;
+      }
+      #sidePauseBtn.on{ background:#4be1ff; color:#07051a; }
+      .app:not(.playing) #sidePauseBtn{ display:none; }
+      #pauseOverlay{ position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px;
+        background:rgba(7,5,26,.55); color:#fff; font-weight:900; font-size:28px; letter-spacing:.08em; }
+      #pauseOverlay.show{ display:flex; }
+      #pauseOverlay button{ font-size:18px; font-weight:900; padding:12px 28px; border-radius:999px; border:0; cursor:pointer;
+        background:linear-gradient(90deg,#ff3fa4,#a04bff); color:#fff; }
+      #pauseOverlay small{ font-size:12.5px; font-weight:700; color:#cfc8ff; letter-spacing:0; max-width:86vw; text-align:center; line-height:1.5; }
       @media (max-height:430px){
         .app.playing #playSide{ gap:4px; padding:5px 5px; }
         .sideInd{ width:40px; height:40px; }
@@ -1211,7 +1224,8 @@
         .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch{ grid-column:1 / span 3; grid-row:3; text-align:left; display:flex; align-items:center; gap:10px; }
         .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch .v{ font-size:18px; }
         .app.playing .stage.playing:not(.wide):not(.rotated) .sideMatch .sideGrooveTrack{ flex:1 1 auto; margin:0; }
-        .app.playing .stage.playing:not(.wide):not(.rotated) #sideStopBtn{ grid-column:4; grid-row:2 / span 2; justify-self:end; min-height:44px; padding:6px 14px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sideStopBtn{ grid-column:4; grid-row:3; justify-self:end; min-height:30px; padding:3px 12px; }
+        .app.playing .stage.playing:not(.wide):not(.rotated) #sidePauseBtn{ grid-column:4; grid-row:2; justify-self:end; min-height:30px; padding:3px 12px; }
         .app.playing .stage.playing:not(.wide):not(.rotated) .sideScore .v{ font-size:26px; }
         .app.playing .stage.playing:not(.wide):not(.rotated) .laneWrap{ position:relative; order:4; flex:none; }
         .app.playing .stage.playing:not(.wide):not(.rotated) .zBL .zLab,
@@ -1390,6 +1404,7 @@
       .app.playing .stage.playing.wide #playSide .sideMatch{ order:0; flex:1 1 100%; }
       .app.playing .stage.playing.wide #playSide .sideMatch .v{ font-size:22px; }
       .app.playing .stage.playing.wide #playSide #sideStopBtn{ order:2; flex:1 1 100%; }
+      .app.playing .stage.playing.wide #playSide #sidePauseBtn{ order:2; flex:1 1 100%; }
       .app.playing .stage.playing.wide .laneWrap{
         grid-column:1; grid-row:2; position:relative; inset:auto; width:auto; height:auto; min-height:0; flex:none; order:0;
         border-radius:10px; overflow:hidden;
@@ -1653,6 +1668,7 @@
             <div id="judgePop"></div>
       <div id="hpBonus" aria-live="polite"></div>
             <div id="countOverlay"></div>
+            <div id="pauseOverlay"><div>一時停止中</div><button type="button" id="resumeBtn">▶ 再開する</button><small>再開すると動画と譜面が止めた位置から続きます</small></div>
           </div>
         </div>
         <div id="dollWrap" aria-label="動き名ラベル">
@@ -1693,6 +1709,7 @@
             <div class="v" id="matchVal">--%</div>
             <div class="sideGrooveTrack"><div class="sideGrooveFill" id="matchFill" style="width:0%; background:#4be1ff;"></div></div>
           </div>
+          <button id="sidePauseBtn" type="button" aria-pressed="false">⏸ 一時停止</button>
           <button id="sideStopBtn" type="button">STOP<br />■ やめる</button>
         </aside>
       </div>
@@ -2199,6 +2216,7 @@ var playRate = 1;
 var ratesUsed = [1];
 var anchorRate = 1;
 function musicNow(){
+  if (typeof pauseState !== "undefined" && pauseState) return pauseState.pos; // paused: the chart stands still
   if (typeof ytHold !== "undefined" && ytHold.pos !== null) return ytHold.pos; // the YouTube video is not moving: the chart waits with it
   if (!anchorWall) return 0;
   return anchorPos + (performance.now() - anchorWall) / 1000 * anchorRate;
@@ -2544,7 +2562,7 @@ function doMoveInput(input, isFront){
   // ...and to restore sound on a YouTube video that had to start muted under autoplay rules
   if (G.mode === "yt" && ytPlayer && ytReady){ try { if (ytPlayer.isMuted && ytPlayer.isMuted()) ytPlayer.unMute(); } catch(e){} }
   flashPad();
-  if (G.phase !== "play") return;
+  if (G.phase !== "play" || pauseState) return;
   var nowMs = performance.now();
   if (nowMs - lastHitMs < 140) return; // one movement, one judgement (multi-zone camera fires)
   var now = musicNow(), off = offsetSec(), best = null, bestAbs = 1e9;
@@ -2752,6 +2770,7 @@ function syncCamBtn(){
     : failed ? "カメラを再試行する" : "カメラをONにする";
 }
 function activateMedia(){
+  if (pauseState) return; // paused on purpose: a tap must not start the video again
   if (G.phase !== "count" && G.phase !== "play") return;
   try { applyPlayRateToMedia(); } catch(e){}
   var now = musicNow();
@@ -3062,6 +3081,7 @@ function goPlay(run){
   ov.textContent = "GO!"; ov.style.display = "flex";
   setTimeout(function(){ if (G.phase === "play") ov.style.display = "none"; }, 380);
   G.phase = "play";
+  pauseState = null; try { setPauseUi(); } catch(e){}
   /* start the render loop for the chart; the music starts guarded, and
      the phase change above never depends on it starting cleanly */
   if (G.raf) cancelAnimationFrame(G.raf);
@@ -3170,7 +3190,33 @@ function startGame(){
     ? "カウント中… 動画ファイルも一緒に再生開始しました。3・2・1・GOで、ダンサーの骨格を動画から抽出して判定します（取れない区間は判定なし）。カメラ／全画面は左上のボタンでONにできます。"
     : "カウント中… 3・2・1・GOで、デモビートの譜面が流れ始めます。カメラ／音源／全画面は、始まってから画面左上のボタンで必要なものだけONにしてください。");
 }
+var pauseState = null; // { pos, demo } while the player has paused the game
+function setPauseUi(){
+  var b = $("sidePauseBtn"); if (b){ b.textContent = pauseState ? "▶ 再開" : "⏸ 一時停止"; b.classList.toggle("on", !!pauseState); b.setAttribute("aria-pressed", pauseState ? "true" : "false"); }
+  var o = $("pauseOverlay"); if (o) o.classList.toggle("show", !!pauseState);
+}
+function pauseGame(){
+  if (G.phase !== "play" || pauseState) return;
+  pauseState = { pos: musicNow(), demo: !!demoTimer };
+  try { if (demoTimer) stopDemoAudio(); } catch(e){}
+  try { fileAudio.pause(); } catch(e){}
+  try { if (refVideo && G.mode === "video") refVideo.pause(); } catch(e){}
+  try { if (G.mode === "yt" && ytPlayer && ytReady) ytPlayer.pauseVideo(); } catch(e){}
+  setPauseUi();
+}
+function resumeGame(){
+  if (!pauseState) return;
+  var p = pauseState; pauseState = null;
+  setAnchor(p.pos);
+  try { if (G.mode === "file" && G.source === "file") { var a = fileAudio.play(); if (a && a.catch) a.catch(function(){}); } } catch(e){}
+  try { if (G.mode === "video" && G.source === "video" && refVideo){ var v = refVideo.play(); if (v && v.catch) v.catch(function(){}); anchorToVideo(true); } } catch(e){}
+  try { if (G.mode === "yt" && G.source === "yt" && ytPlayer && ytReady){ ytPlayer.playVideo(); } } catch(e){}
+  try { if (p.demo) startDemoAudio(); } catch(e){}
+  setPauseUi();
+}
+function togglePause(){ if (pauseState) resumeGame(); else pauseGame(); }
 function stopAllMedia(){
+  pauseState = null; try { setPauseUi(); } catch(e){}
   stopDemoAudio();
   stopYtWatch(); hideYtTap();
   if (vidTimer){ clearInterval(vidTimer); vidTimer = null; }
@@ -3620,6 +3666,7 @@ function startYtWatch(){
   ytWatch.timer = setInterval(function(){
     if (G.mode !== "yt" || (G.phase !== "count" && G.phase !== "play")){ stopYtWatch(); hideYtTap(); return; }
     if (!ytPlayer || !ytReady) return;
+    if (pauseState) return; // paused on purpose: do not restart the video
     var st = -99;
     try { st = ytPlayer.getPlayerState(); } catch(e){}
     ytLastState = st;
@@ -4403,7 +4450,7 @@ function playerMotionParts(motion){
   return null;
 }
 function tryPoseJudgement(){
-  if (G.phase !== "play" || !posePts) return;
+  if (G.phase !== "play" || !posePts || pauseState) return;
   plRecord();
   var now = musicNow(), off = offsetSec();
   for (var i = 0; i < G.notes.length; i++){
@@ -6341,6 +6388,8 @@ camVideo.addEventListener("loadedmetadata", function(){ applyZoom(); });
 /* ================= inputs ================= */
 $("sideStepBtn").addEventListener("pointerdown", function(e){ e.preventDefault(); doStep("ボタン"); });
 $("sideStopBtn").addEventListener("click", function(){ stopGame(); });
+$("sidePauseBtn").addEventListener("click", function(){ togglePause(); });
+$("resumeBtn").addEventListener("click", function(){ resumeGame(); });
 laneEl.addEventListener("pointerdown", function(e){
   e.preventDefault();
   // lane tap: left half = left hand, right half = right hand (STEP button / space = feet)
