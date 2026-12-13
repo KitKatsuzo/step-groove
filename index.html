@@ -2229,7 +2229,13 @@ function musicNow(){
    if the player never comes up, the chart keeps running as before. */
 var ytHold = { pos: null, lastVt: -1, lastMove: 0 };
 function ytHoldReset(){ ytHold.pos = null; ytHold.lastVt = -1; ytHold.lastMove = performance.now(); }
+var ytLoadWaitSince = 0;
 function ytHoldTick(){
+  if (G.mode === "yt" && G.phase === "play" && ytVideoId && !ytReady && !pauseState){
+    var nw = performance.now();
+    if (!ytLoadWaitSince) ytLoadWaitSince = nw;
+    if (nw - ytLoadWaitSince < 15000){ if (ytHold.pos === null) ytHold.pos = musicNow(); return; }
+  } else ytLoadWaitSince = 0;
   if (G.mode !== "yt" || G.phase !== "play" || !ytPlayer || !ytReady){ if (ytHold.pos !== null) ytHold.pos = null; ytHold.lastVt = -1; ytHold.lastMove = performance.now(); return; }
   var now = performance.now(), vt = -1, st = -99;
   try { vt = ytPlayer.getCurrentTime(); st = ytPlayer.getPlayerState(); } catch(e){ return; }
@@ -3559,6 +3565,12 @@ function createYtPlayer(){
     events: {
       onReady: function(){
         ytReady = true;
+        if (G.mode === "yt" && (G.phase === "count" || G.phase === "play") && G.source !== "yt"){
+          setTimeout(function(){
+            try { var ph0 = $("ytPlaceholder"); if (ph0) ph0.style.display = "none"; } catch(e){}
+            try { activateMedia(); } catch(e){}
+          }, 0);
+        }
         try { applyPlayRateToMedia(); } catch(e){}
         setStatus("動画を読み込みました。▶スタートを押すとプレイ画面への切替と同時にYouTubeも再生開始し、譜面が動画に同期します。");
       },
@@ -3566,6 +3578,7 @@ function createYtPlayer(){
         ytLastState = e.data;
         if (e.data === 1){ // PLAYING: the video is really running — clear the tap-to-play offer and restore sound
           hideYtTap(); ytWatch.retries = 0;
+          try { var pw0 = $("playWarn"); if (pw0 && /YouTube/.test(pw0.textContent)) pw0.classList.remove("show"); } catch(err){}
           try { if (ytPlayer.isMuted && ytPlayer.isMuted()) ytPlayer.unMute(); } catch(err){}
           /* music sync: the moment the video is really playing, anchor
              the chart clock to the video's playback time (minus the
