@@ -1104,6 +1104,7 @@
         background:rgba(255,255,255,.05); border:2px solid var(--line); color:var(--ink-dim); border-radius:12px; min-height:46px;
       }
       .speedRow .speedBtn.active{ background:var(--accent2); border-color:var(--accent2); color:#06142a; box-shadow:var(--glowC); }
+      .speedBtn.speedNA{ opacity:.35; text-decoration:line-through; }
 
       /* ---------- camera preview card (setup) ---------- */
       .app:not(.playing) #stage{ margin-top:14px; }
@@ -1381,7 +1382,7 @@
          centre 50%: the dancer video, top edge to bottom edge
          right  rest: the camera self-view, exactly the same height */
       .app.playing .stage.playing.wide{
-        display:grid !important; grid-template-columns:minmax(0,18%) minmax(0,50%) minmax(0,1fr);
+        display:grid !important; grid-template-columns:minmax(0,18%) minmax(0,58%) minmax(0,1fr);
         grid-template-rows:minmax(0,1fr) minmax(0,1fr); gap:6px; align-content:stretch;
       }
       .app.playing .stage.playing.wide #refWrap:not([hidden]),
@@ -1415,7 +1416,7 @@
       /* move label + warnings over the bottom of the video column */
       .app.playing .stage.playing.wide #dollWrap,
       .app.playing .stage.playing.wide #playWarn{
-        left:calc(18% + 6px + 25%); bottom:14px; max-width:calc(50% - 24px);
+        left:calc(18% + 6px + 29%); bottom:14px; max-width:calc(58% - 24px);
       }
       /* the toolbar strip runs along the top of the video + camera columns, above them */
       .app.playing .stage.playing.wide #playTools{ left:calc(18% + 6px); right:0; top:0; max-width:none; z-index:20; }
@@ -1701,6 +1702,7 @@
           <span class="speedLabTool" aria-hidden="true">🐢 速度</span>
           <button type="button" class="speedBtn" data-rate="0.5" aria-label="再生速度を0.5倍にする">0.5倍</button>
           <button type="button" class="speedBtn" data-rate="0.75" aria-label="再生速度を0.75倍にする">0.75倍</button>
+          <button type="button" class="speedBtn" data-rate="0.85" aria-label="再生速度を0.85倍にする">0.85倍</button>
           <button type="button" class="speedBtn active" data-rate="1" aria-label="再生速度を1.0倍にする">1.0倍</button>
           <button type="button" class="offAdjBtn" data-delta="-0.1" aria-label="拍オフセットを0.1秒早くする">拍 −0.1s</button>
           <span class="offVal" id="beatOffVal">拍オフセット 0.0s</span>
@@ -1770,6 +1772,7 @@
           <span class="speedLab">再生速度<small>苦手なら0.5倍から</small></span>
           <button type="button" class="speedBtn" data-rate="0.5" aria-pressed="false">0.5倍</button>
           <button type="button" class="speedBtn" data-rate="0.75" aria-pressed="false">0.75倍</button>
+          <button type="button" class="speedBtn" data-rate="0.85" aria-pressed="false">0.85倍</button>
           <button type="button" class="speedBtn active" data-rate="1" aria-pressed="true">1.0倍</button>
         </div>
         <div class="fxRow">
@@ -2272,6 +2275,7 @@ function ytHoldTick(){
   }
 }
 setInterval(ytHoldTick, 50);
+setInterval(function(){ try { var b = document.querySelector('.speedRow .speedBtn[data-rate="0.85"]'); if (b && b.classList.contains("speedNA") !== (G.mode === "yt")) syncSpeedUI(); else if (playRate === 0.85 && G.mode === "yt") syncSpeedUI(); } catch(e){} }, 500);
 function setAnchor(pos){
   var nowMs = performance.now();
   anchorPos = Math.max(0, pos);
@@ -2281,7 +2285,13 @@ function setAnchor(pos){
 function rateLabel(r){ return (r === 1 ? "1.0" : String(r)) + "倍"; }
 function syncSpeedUI(){
   var btns = document.querySelectorAll(".speedBtn");
+  if (playRate === 0.85 && G.mode === "yt"){ setPlayRate(0.75); return; } // YouTube cannot play at 0.85x
   for (var i = 0; i < btns.length; i++){
+    if (btns[i].getAttribute("data-rate") === "0.85"){
+      var no = G.mode === "yt";
+      btns[i].classList.toggle("speedNA", no);
+      btns[i].title = no ? "YouTubeでは0.85倍が使えません" : "";
+    }
     var on = parseFloat(btns[i].getAttribute("data-rate")) === playRate;
     btns[i].classList.toggle("active", on);
     btns[i].setAttribute("aria-pressed", on ? "true" : "false");
@@ -2299,7 +2309,12 @@ function applyPlayRateToMedia(){
   try { if (ytPlayer && ytReady && ytPlayer.setPlaybackRate) ytPlayer.setPlaybackRate(playRate); } catch(e){}
 }
 function setPlayRate(r){
-  if (r !== 0.5 && r !== 0.75 && r !== 1) return;
+  if (r !== 0.5 && r !== 0.75 && r !== 0.85 && r !== 1) return;
+  if (r === 0.85 && G.mode === "yt"){
+    syncSpeedUI();
+    setStatus("YouTubeでは0.85倍が使えません（YouTubeの再生速度は0.25・0.5・0.75・1倍…だけです）。0.85倍は「すぐ遊べる」と動画ファイルで使えます。", "warn");
+    return;
+  }
   if (r === playRate){ syncSpeedUI(); return; }
   /* re-anchor at the current media position BEFORE switching the
      clock rate, so the chart position itself never jumps */
@@ -5126,34 +5141,54 @@ function dZoomSyncBtn(){
   b.textContent = "🔍 ダンサー拡大：" + (dZoom.on ? "ON" : "OFF");
   b.setAttribute("aria-pressed", dZoom.on ? "true" : "false");
 }
+/* the dancer's skeleton at the current video time, from the YouTube pose data (not the 3 s look-ahead feed) */
+function ytDzPts(){
+  try {
+    if (!ytPose || ytPoseFor !== ytVideoId || !ytPose.frames || !ytPose.frames.length) return null;
+    var vt = ytNowVt(), fr = ytPose.frames, lo = 0, hi = fr.length - 1;
+    var rs = ytPose.ranges || (ytPose.range ? [ytPose.range] : null), inR = !rs;
+    if (rs) for (var r = 0; r < rs.length; r++) if (vt >= rs[r][0] - 0.3 && vt <= rs[r][1] + 0.3) inR = true;
+    if (!inR) return null;
+    while (lo < hi){ var m = (lo + hi) >> 1; if (fr[m][0] < vt) lo = m + 1; else hi = m; }
+    if (Math.abs(fr[lo][0] - vt) > 0.6) return null;
+    return ytPoseFrame(fr[lo]);
+  } catch(e){ return null; }
+}
 function dZoomTarget(){
-  var wrap = $("refWrap");
+  var yt = G.mode === "yt";
+  var wrap = $(yt ? "ytWrap" : "refWrap");
   var w = wrap ? wrap.clientWidth : 0, h = wrap ? wrap.clientHeight : 0;
-  var vw = refVideo.videoWidth, vh = refVideo.videoHeight;
-  if (!dZoom.on || !w || !h || !vw || !vh || !dancerPts || G.mode !== "video"){ dZoom.ts = 1; dZoom.ttx = 0; dZoom.tty = 0; return; }
+  var vw, vh, pts;
+  if (yt){
+    var asp = (ytPose && ytPoseFor === ytVideoId && ytPose.aspect) ? ytPose.aspect : 16 / 9;
+    vw = asp * 1000; vh = 1000; pts = ytDzPts();
+  } else { vw = refVideo.videoWidth; vh = refVideo.videoHeight; pts = dancerPts; }
+  if (!dZoom.on || !w || !h || !vw || !vh || (G.mode !== "video" && !yt)){ dZoom.ts = 1; dZoom.ttx = 0; dZoom.tty = 0; return; }
   var sc = Math.min(w / vw, h / vh), dw = vw * sc, dh = vh * sc, ox = (w - dw) / 2, oy = (h - dh) / 2;
+  if (!pts){
+    if (yt){ // no skeleton here: fill the box with the picture (centre), no black bars
+      var sc2 = Math.min(DZ_MAX, Math.max(w / dw, h / dh));
+      dZoom.ts = sc2; dZoom.ttx = (w - (ox * 2 + dw) * sc2) / 2; dZoom.tty = (h - (oy * 2 + dh) * sc2) / 2;
+    } else { dZoom.ts = 1; dZoom.ttx = 0; dZoom.tty = 0; }
+    return;
+  }
   var x0 = 1, x1 = 0, y0 = 1, y1 = 0, n = 0;
   for (var i = 0; i < 33; i++){
-    var p = dancerPts[i];
+    var p = pts[i];
     if (!p || (typeof p.visibility === "number" && p.visibility < 0.35)) continue;
     if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; n++;
   }
   if (n < 6) return; // keep the last framing
   var bh = y1 - y0, bwid = x1 - x0;
-  /* pad: hair above the face points, feet below the ankles, room for arm swings */
-  y0 -= bh * 0.16; y1 += bh * 0.08; x0 -= bwid * 0.25 + 0.02; x1 += bwid * 0.25 + 0.02;
+  /* pad: hair above the face points (more for the 13-point YouTube data), feet below the ankles, room for arm swings */
+  y0 -= bh * (yt ? 0.22 : 0.16); y1 += bh * 0.08; x0 -= bwid * 0.25 + 0.02; x1 += bwid * 0.25 + 0.02;
   var bx0 = ox + x0 * dw, bx1 = ox + x1 * dw, by0 = oy + y0 * dh, by1 = oy + y1 * dh;
   var s = Math.min(w * DZ_FILL / Math.max(1, bx1 - bx0), h * DZ_FILL / Math.max(1, by1 - by0));
-  /* fill the whole box with picture (no black bars) — but only as far
-     as the dancer still fits whole: a tall clip in a wide panel keeps
-     side bars rather than losing her head and feet */
   var sWhole = Math.min(w / Math.max(1, bx1 - bx0), h / Math.max(1, by1 - by0));
-  /* the padded box may be cropped a little (its padding, not her body) to get rid of black bars */
   s = Math.max(s, Math.min(DZ_MAX, Math.max(w / dw, h / dh), sWhole * 1.15));
   s = Math.max(1, Math.min(DZ_MAX, s));
   var cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
   var tx = w / 2 - cx * s, ty = h / 2 - cy * s;
-  /* keep the scaled picture covering the box where it can (no black edges) */
   var pl = ox * s, pr = (ox + dw) * s, pt = oy * s, pb = (oy + dh) * s;
   if (pr - pl >= w) tx = Math.min(-pl, Math.max(w - pr, tx)); else tx = (w - (pl + pr)) / 2;
   if (pb - pt >= h) ty = Math.min(-pt, Math.max(h - pb, ty)); else ty = (h - (pt + pb)) / 2;
@@ -5162,8 +5197,11 @@ function dZoomTarget(){
 function dZoomApply(){
   var tr = (dZoom.s === 1 && Math.abs(dZoom.tx) < 0.5 && Math.abs(dZoom.ty) < 0.5) ? "" :
     "translate(" + dZoom.tx.toFixed(1) + "px," + dZoom.ty.toFixed(1) + "px) scale(" + dZoom.s.toFixed(4) + ")";
-  refVideo.style.transformOrigin = "0 0"; refVideo.style.transform = tr;
-  var cv = $("dancerCanvas"); if (cv){ cv.style.transformOrigin = "0 0"; cv.style.transform = tr; }
+  var yt = G.mode === "yt";
+  refVideo.style.transformOrigin = "0 0"; refVideo.style.transform = yt ? "" : tr;
+  var cv = $("dancerCanvas"); if (cv){ cv.style.transformOrigin = "0 0"; cv.style.transform = yt ? "" : tr; }
+  var ifr = document.querySelector("#ytWrap iframe");
+  if (ifr && !document.body.classList.contains("sg-analyze")){ ifr.style.transformOrigin = "0 0"; ifr.style.transform = yt ? tr : ""; }
 }
 function dZoomTick(t){
   dZoom.raf = requestAnimationFrame(dZoomTick);
