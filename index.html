@@ -1422,6 +1422,28 @@
       .app.playing .stage.playing.wide #playTools{ left:calc(18% + 6px); right:0; top:0; max-width:none; z-index:20; }
       /* the full-body warning: small, on the camera picture */
       .app.playing .stage.playing.wide #bodyCheck{ font-size:11px; max-width:calc(100% - 16px); }
+      /* ---- phone 3-column play screen: same layout as the PC, smaller parts ---- */
+      .app.playing .stage.playing.wide.rotated,
+      .app.playing .stage.playing.wide.phoneWide{ grid-template-rows:minmax(0,1.15fr) minmax(0,1fr); gap:4px; }
+      .app.playing .stage.playing.wide.rotated #playSide,
+      .app.playing .stage.playing.wide.phoneWide #playSide{ padding:4px; gap:4px; align-content:flex-start; }
+      .app.playing .stage.playing.wide.rotated #playSide > *,
+      .app.playing .stage.playing.wide.phoneWide #playSide > *{ zoom:.68; }
+      .app.playing .stage.playing.wide.rotated .note,
+      .app.playing .stage.playing.wide.phoneWide .note{ height:22px; font-size:10.5px; }
+      .app.playing .stage.playing.wide.rotated #comboBig .num,
+      .app.playing .stage.playing.wide.phoneWide #comboBig .num{ font-size:18px; }
+      .app.playing .stage.playing.wide.rotated #playTools,
+      .app.playing .stage.playing.wide.phoneWide #playTools{ top:2px; gap:3px; }
+      .app.playing .stage.playing.wide.rotated #playTools button,
+      .app.playing .stage.playing.wide.phoneWide #playTools button{ min-height:24px; padding:2px 8px; font-size:10px; }
+      .app.playing .stage.playing.wide.rotated #playTools .offVal, .app.playing .stage.playing.wide.rotated #playTools .speedLabTool,
+      .app.playing .stage.playing.wide.phoneWide #playTools .offVal, .app.playing .stage.playing.wide.phoneWide #playTools .speedLabTool{ font-size:10px; }
+      .app.playing .stage.playing.wide.rotated #dollWrap, .app.playing .stage.playing.wide.phoneWide #dollWrap{ bottom:6px; transform:scale(.8); transform-origin:50% 100%; }
+      .app.playing .stage.playing.wide.rotated #bodyCheck, .app.playing .stage.playing.wide.phoneWide #bodyCheck{ font-size:9.5px; padding:3px 6px; }
+      .app.playing .stage.playing.wide.rotated #poseStatus, .app.playing .stage.playing.wide.phoneWide #poseStatus{ font-size:9px; max-width:calc(100% - 12px); }
+      .app.playing .stage.playing.wide.rotated #dZoomBtn, .app.playing .stage.playing.wide.phoneWide #dZoomBtn{ transform:scale(.8); }
+
 
       @media (orientation:portrait){
         /* video fills the stage above the lane; everything else floats on it */
@@ -3034,11 +3056,12 @@ function updateSplitLayout(){
   var st = $("stage"); if (!st) return;
   st.classList.remove("split");
   st.classList.remove("cam-main");
+  /* PC, a phone held sideways, and the phone's 「横画面にする」 (CSS-rotated stage) all get the same 3-column play screen */
   var wide = st.classList.contains("playing") &&
-             !st.classList.contains("rotated") &&
-             window.innerWidth >= 1024;
+             (window.innerWidth >= 1024 || window.innerWidth > window.innerHeight || st.classList.contains("rotated"));
   var changed = wide !== st.classList.contains("wide");
   st.classList.toggle("wide", wide);
+  st.classList.toggle("phoneWide", wide && !st.classList.contains("rotated") && window.innerWidth < 1024 && window.innerHeight <= 600);
   if (changed){
     if (wide){ wideZoomPrev = camZoomLevel; if (camZoomLevel < 1){ camZoomLevel = 1; } }
     else if (wideZoomPrev !== null){ camZoomLevel = wideZoomPrev; wideZoomPrev = null; }
