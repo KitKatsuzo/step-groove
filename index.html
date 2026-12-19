@@ -2860,6 +2860,54 @@ function activateMedia(){
 /* ---- start-up failure notes: a failed subsystem is named on screen and
    NEVER stops the game. Shown both in the status bar and, while playing
    (when the status bar is hidden), in the #playWarn badge on the stage. ---- */
+/* The connection sometimes delivers a built-in clip empty (0 bytes), so the
+   <video> fails. Then fetch it again (cache-busting query, up to 3 times,
+   1.5 s / 3 s / 4.5 s apart) and, if the game is running, continue from
+   where the video was. Only the three built-in clips; never the player's
+   own files. */
+var vidRetry = { n: 0, base: "", resumeAt: 0, timer: 0 };
+function builtinClipBase(src){
+  var m = /(^|\/)(koi|memeshikute|fortune)\.mp4(\?|$)/.exec(src || "");
+  return m ? m[2] + ".mp4" : "";
+}
+refVideo.addEventListener("error", function(){
+  var base = builtinClipBase(refVideo.getAttribute("src"));
+  if (!base) return;
+  if (vidRetry.base !== base){ vidRetry.base = base; vidRetry.n = 0; }
+  if (vidRetry.n >= 3){
+    setStatus("動画（" + base + "）を読み込めませんでした。通信状況を確かめて、ページを再読み込みしてください。", "warn");
+    return;
+  }
+  vidRetry.n++;
+  var t = 0; try { t = refVideo.currentTime || 0; } catch(e){}
+  if (t > vidRetry.resumeAt) vidRetry.resumeAt = t;
+  setStatus("動画の読み込みに失敗したので、読み込み直しています（" + vidRetry.n + "/3）…", "warn");
+  clearTimeout(vidRetry.timer);
+  vidRetry.timer = setTimeout(function(){
+    if (builtinClipBase(refVideo.getAttribute("src")) !== base) return; // another clip was chosen meanwhile
+    refVideo.preload = "auto";
+    refVideo.src = base + "?r=" + Date.now();
+    try { refVideo.load(); } catch(e){}
+    try { applyPlayRateToMedia(); } catch(e){}
+  }, 1500 * vidRetry.n);
+});
+refVideo.addEventListener("loadedmetadata", function(){
+  var base = builtinClipBase(refVideo.getAttribute("src"));
+  if (!base || vidRetry.base !== base || !vidRetry.n) return;
+  var running = G.mode === "video" && (G.phase === "play" || G.phase === "count");
+  if (running){
+    try { if (vidRetry.resumeAt > 0) refVideo.currentTime = vidRetry.resumeAt; } catch(e){}
+    if (!(typeof pauseState !== "undefined" && pauseState)){
+      var pr = refVideo.play(); if (pr && pr.catch) pr.catch(function(){});
+    }
+  }
+  vidRetry.n = 0; vidRetry.resumeAt = 0;
+  setStatus(running ? "動画を読み込み直しました。続きから再生します。" : "動画を読み込み直しました。");
+});
+refVideo.addEventListener("playing", function(){
+  try { var w = $("playWarn"); if (w && /動画再生/.test(w.textContent)) w.classList.remove("show"); } catch(e){}
+  try { var i = startFailures.indexOf("動画再生"); if (i !== -1) startFailures.splice(i, 1); } catch(e){}
+});
 function noteStartFailure(name){
   if (startFailures.indexOf(name) === -1) startFailures.push(name);
   var msg = "⚠ " + startFailures.join("・") + " が使えませんでした（ゲームはそのまま続行します）";
