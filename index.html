@@ -560,6 +560,7 @@
       }
       #sidePauseBtn.on{ background:#4be1ff; color:#07051a; }
       .app:not(.playing) #sidePauseBtn{ display:none; }
+      body:not(.sg-practice) #sidePauseBtn{ display:none !important; }
       #pauseOverlay{ position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px;
         background:rgba(7,5,26,.55); color:#fff; font-weight:900; font-size:28px; letter-spacing:.08em; }
       #pauseOverlay.show{ display:flex; }
@@ -1585,7 +1586,7 @@
           <li data-say="左右は鏡のように。画面のダンサーを、鏡に映った自分だと思って真似してください。画面の右側にある手が、あなたの右手です。"><b>左右は鏡のように</b>ダンサーを鏡に映った自分だと思って真似します。<strong>画面の右側の手＝あなたの右手</strong>です。</li>
           <li data-say="ノーツ。下のレーンを、次にやる動きが上から流れてきます。線に重なった瞬間に、同じ動きをしてください。真ん中の、つぎ、の表示でも次の動きが分かります。"><b>ノーツ（判定する動き）</b>下のレーンを次の動きが上から流れてきます。<strong>線に重なった瞬間に同じ動き</strong>をします。「つぎ▶」の表示でも先が分かります。</li>
           <li data-say="動きの種類。右手や両手は、手首を肩の高さより上に。手を動かす、足を動かすは、左右どちらを動かしてもオーケーです。ステップは足を横に出す、ジャンプは腰を上げます。"><b>動きの種類</b>右手・両手＝手首を肩より上に。<strong>「手を動かす」「足を動かす」は左右どちらでもOK</strong>。ステップ＝足を横へ、ジャンプ＝腰を上げる。</li>
-          <li data-say="判定とHP。動きが早いか遅いかで、パーフェクト、グレート、グッド、ミスが決まります。HPは100から始まり、ミスで減って、パーフェクトとグレートで少し回復します。10コンボごとにHPが5回復します。HPが0になると失敗です。最後まで残ればクリアで、クリア率と、エスからディーのランクが出ます。"><b>判定とHP</b>タイミングのずれで PERFECT／GREAT／GOOD／MISS。<strong>HPは100から</strong>、MISSで−6、PERFECT +2・GREAT +1、<strong>10コンボごとに+5</strong>。<strong>0になると失敗</strong>、最後まで残ればクリア。結果にクリア率と <strong>S〜D</strong> ランク。</li>
+          <li data-say="判定とHP。動きが早いか遅いかで、パーフェクト、グレート、グッド、ミスが決まります。HPは100から始まり、ミスで減って、パーフェクトとグレートで少し回復します。10コンボごとにHPが5回復します。途中でHPが0になっても最後まで踊れますが、本番ではクリアならずになります。最後までHPが残ればクリアで、クリア率と、エスからディーのランクが出ます。練習モードは一時停止ができて、途中でやめても結果が出ます。記録は残りません。"><b>判定とHP</b>タイミングのずれで PERFECT／GREAT／GOOD／MISS。<strong>HPは100から</strong>、MISSで−6、PERFECT +2・GREAT +1、<strong>10コンボごとに+5</strong>。HPが0になっても<strong>最後まで続き</strong>、本番では「クリアならず」。最後まで残ればクリア。結果にクリア率と <strong>S〜D</strong> ランク。<strong>練習</strong>は一時停止・途中結果あり・記録なし。</li>
           <li data-say="コツ。難しいときは、再生速度を0.5倍にしてみてください。好きなユーチューブのダンス動画のURLを貼れば、その曲でも遊べます。"><b>コツ</b>難しい時は再生速度を <strong>0.5倍</strong>に。好きなYouTubeのダンス動画のURLを貼れば、その曲でも遊べます。</li>
         </ol>
         <div class="howBar">
@@ -1650,7 +1651,7 @@
         <div class="grooveBox">
           <div class="grooveHead"><span class="label">HP</span><span class="pct" id="groovePct">100</span></div>
           <div class="grooveTrack"><div class="grooveFill" id="grooveFill"></div></div>
-          <div class="grooveState" id="grooveState">0になると失敗</div>
+          <div class="grooveState" id="grooveState">0になるとクリアならず</div>
         </div>
       </div>
 
@@ -1690,7 +1691,7 @@
           <div id="handFlash">✋ 手：検知中</div>
           <div id="camZoom" aria-label="カメラ拡大縮小">
             <button type="button" id="zoomOutBtn" aria-label="カメラを縮小">−</button>
-            <input type="range" id="zoomRange" min="20" max="200" step="5" value="20" aria-label="カメラズーム" />
+            <input type="range" id="zoomRange" min="5" max="100" step="5" value="20" aria-label="カメラの大きさ（0.05〜1.0倍）" />
             <button type="button" id="zoomInBtn" aria-label="カメラを拡大">＋</button>
             <span id="zoomVal">0.2×</span>
             <span class="zoomHint">引くと周りも映る／ピンチでも可</span>
@@ -1752,8 +1753,8 @@
       </div>
 
             <div id="playModeSel" role="radiogroup" aria-label="遊び方を選ぶ">
-              <button type="button" class="pmBtn" id="pmReal" role="radio" aria-checked="true"><b>本番</b><small>HP0で終了・自己ベスト記録</small></button>
-              <button type="button" class="pmBtn" id="pmPractice" role="radio" aria-checked="false"><b>🎯 練習</b><small>HP0でも最後まで踊れる</small></button>
+              <button type="button" class="pmBtn" id="pmReal" role="radio" aria-checked="true"><b>本番</b><small>通しで最後まで・クリア判定・自己ベスト記録</small></button>
+              <button type="button" class="pmBtn" id="pmPractice" role="radio" aria-checked="false"><b>🎯 練習</b><small>一時停止・途中でやめても結果・記録なし</small></button>
             </div>
             <button id="startBtn" type="button"><span class="startIco">▶</span>スタート</button>
       <p class="rotateTip">📱 横向きにすると大きく見られます（上の「🔄 横画面にする」）</p>
@@ -1887,7 +1888,7 @@
           <li>音楽との連動：判定の動きは曲ごとの「動画と判定の対応表（振り付けタイムライン）」から生成されます。YouTubeの埋め込み動画は仕様上映像解析できないため、動画の再生時刻ごとに、その区間（イントロ／Aメロ／サビなど）でダンサーがやっている代表的な動きを手付けで対応付けた表を使い、区間外は従来の8拍フレーズで埋めます。YouTube再生中は譜面の時計が動画の再生時刻に吸着し続けるので、曲と動きがずれていきません。動画が止まっている間は通常の時計で譜面が進み続けます。対応表の時刻が実物とずれる場合は、曲の頭から最初の拍までの時間（オフセット）をプレイ中も画面左上の「拍 −0.1s／＋0.1s」で全体を前後にずらして微調整できます。なおYouTubeモードの判定はこの対応表ベースの近似判定であり、ファイル方式のようなダンサー骨格の直接抽出はできません（プレイ画面の判定表示はどちらの方式でも同じです）。</li>
           <li>動画ファイル方式（推奨）の判定：再生中の動画から、2つ目の骨格モデルでダンサー（最も大きく映る1人）の骨格を約10回／秒で抽出します（プレイヤー側カメラの骨格検知とフレームを交互に処理して負荷を分散）。ダンサーが明確な動きをした瞬間にその動きがノーツとして発行され、動き名ラベルが画面に出ます。±0.50秒以内に同じポーズ条件を満たせば PERFECT／GREAT／GOOD、外せば MISS です。同時に、ダンサーとあなたの主要関節（肩・肘・腰・膝）の角度の近さが「一致度」として採点の列に％表示されます（HPや点数には影響しません）。ダンサーが映っていない・複数人で不安定などの理由で骨格が取れない区間は判定をスキップして「判定なし」になり、MISSにはなりません。抽出できない区間はそのまま「判定なし」で、別の判定方式に切り替わることはありません（ファイル方式の判定経路はこの骨格判定だけです）。その旨がステータスと動画左下の表示に出ます。動画ファイル自体はアップロード・保存されず、端末上でのみ読み込んで処理します。</li>
           <li>ヒットの出し方：カメラONなら、骨格検知がポーズ条件の成立を判定します。判定窓の中で条件が初めて成立した時刻でタイミング判定（PERFECT／GREAT／GOOD／MISS）し、成立した瞬間に判定文字と手／足ランプが光ります。骨格モデルが読み込めない・非対応・カメラなしの場合は、従来のゾーン動き検知（上左右＝手・下左右＝足）に自動でフォールバックし、その旨がステータスに表示されます（ゲームは止まりません）。カメラOFF時は、画面タップ（左半分＝左手／右半分＝右手、下半分は足）と、プレイ画面の右端の列にある小さなSTEPボタン（足）でも出せます。</li>
-          <li>HPは100から始まり、MISSで−6、PERFECTで+2、GREATで+1（GOODは増減なし）。10コンボごとにHP+5回復します。HPが0になるとその場で失敗、最後までHPが残ればクリアです。</li>
+          <li>HPは100から始まり、MISSで−6、PERFECTで+2、GREATで+1（GOODは増減なし）。10コンボごとにHP+5回復します。途中でHPが0になっても曲は最後まで続き、本番では「完走（クリアならず）」、最後までHPが残ればクリアです。本番は通しで踊って自己ベストを記録（速度ごと）、練習は一時停止ができ、STOPでもそこまでの結果が出ます（記録は残りません）。</li>
           <li>▶スタートを押すと、画面全体（横幅・高さいっぱい）のプレイ表示に切り替わり、カウントが始まります。音源モードがYouTubeの時は、同じタップの流れでYouTubeも再生開始します（レイアウト切替とカウント開始を先に済ませてから再生を呼ぶので、再生が失敗しても開始は止まりません。失敗した時は自動で再試行し、それでもダメなら動画上に「タップで再生」ボタンが出ます）。動き名ラベルは曲の進行（譜面の時計）に合わせて自動で切り替わります。カメラ・音源ファイル・全画面はプレイ画面左上のボタン（📷 カメラON／♪・▶ メディア再生／⛶ 全画面）からもONにできます。プレイ画面はDDR方式です：スマホではお手本のYouTube／動画だけが画面いっぱいに映り、自分の姿は映りません（カメラは裏で骨格検知だけを行います）。パソコンなど横幅1024px以上の画面では、動画が少し小さくなって横に自分の映像（骨格・全身チェック付き）が並び、判定表示は動画側に重なります。判定文字は動画の中央に大きく出て、リズムレーンは画面下端の細い帯、右端の細い列に手判別・STEP・足判別・得点・一致度・STOPが重なって出ます。<strong>横画面（「🔄 横画面にする」の回転モードを含む）でも形は同じで、動画が画面全体に広がります</strong>。スマホで自分の映像を見たい時だけ「👁 自分を見る」で右上に小さいワイプを出せます（パソコンなど広い画面では最初から横に映っています）。操作ボタン類は上端の細い帯に集まり、プレイ中は数秒で自動的に消えて、画面をタップすると戻ります。</li>
           <li>カメラの画角：初期値は一番広い0.2×で、カメラが捉えている範囲全体（周りや全身）が切り取られずに全部映ります。設定画面のカメラプレビュー（または「👁 自分を見る」のワイプ）で、映像の下に出る＋／−ボタンとスライダーで0.2×〜2.0×に変えられます。映像を2本指でピンチしても変えられます。全身が入りきらない時は−ボタンで一番広い側まで引いてください。</li>
           <li>骨格検知はMediaPipe Pose（最軽量モデル）をブラウザで動かし、検知は毎秒15〜20回程度に間引いて軽くしています。「👁 自分を見る」で出した小さいワイプには検出した骨格が線と点で描かれるので、正しく取れているか目で確認できます。全身がカメラに入っていない時は、画面端に警告バッジ（見えていない部位名付き）が出て、判定が成立しないことが分かります。鏡像ON（初期状態）なら鏡と同じ向きで動けます。カメラ起動の進み具合（許可待ち／モデル読み込み中／失敗の理由）はカメラ枠の表示で分かります。パソコンなどで映像が来ない・固まった時は「カメラ映像が来ていません。タップで再試行」が出るので、カメラ枠かカメラボタンを押して取り直してください（その間も曲・STOP・STEPは動きます）。</li>
@@ -2109,7 +2110,7 @@ function updateStats(){
   var sgf = $("sideGrooveFill"); if (sgf){ sgf.style.width = g + "%"; sgf.style.background = hpCol; }
   var scv = $("sideComboVal"); if (scv) scv.textContent = G.combo;
   var st = $("grooveState");
-  st.textContent = "0になると失敗"; st.classList.toggle("hot", g <= 25);
+  st.textContent = practiceMode ? "練習（クリア判定なし）" : (G.failed ? "クリアならず（最後まで続きます）" : "0になるとクリアならず"); st.classList.toggle("hot", g <= 25);
 }
 
 /* ================= chart ================= */
@@ -2434,10 +2435,10 @@ function applyJudge(kind, note){
     if (hb){ hb.textContent = G.combo + "コンボ！ HP+5"; hb.className = ""; void hb.offsetWidth; hb.className = "show"; }
   }
   G.hp = Math.max(0, Math.min(100, G.hp));
-  if (G.hp <= 0 && (G.phase === "play" || G.phase === "count") && !G.failed && !practiceMode){
-    G.failed = true;
-    setTimeout(function(){ try { finishGame(); } catch(e){} }, 0); // HP 0: the stage ends right here
-  }
+  /* 本番: HP 0 no longer ends the stage — the run goes on to the end and is
+     marked 「クリアならず」; the gauge then stays at 0 so the result is clear */
+  if (G.hp <= 0 && (G.phase === "play" || G.phase === "count") && !G.failed && !practiceMode){ G.failed = true; }
+  if (G.failed && !practiceMode) G.hp = 0;
   if (G.combo > G.maxCombo) G.maxCombo = G.combo;
   if (note && note.el){ note.el.classList.add(kind === "miss" ? "missed" : "hitDone"); }
   updateStats();
@@ -3323,7 +3324,7 @@ function resumeGame(){
   try { if (p.demo) startDemoAudio(); } catch(e){}
   setPauseUi();
 }
-function togglePause(){ if (pauseState) resumeGame(); else pauseGame(); }
+function togglePause(){ if (pauseState) resumeGame(); else if (practiceMode) pauseGame(); }
 function stopAllMedia(){
   pauseState = null; try { setPauseUi(); } catch(e){}
   stopDemoAudio();
@@ -3375,8 +3376,9 @@ function finishGame(){
   $("rankBig").textContent = rank;
   $("clearMsg").textContent = clearRate < 0 ? "クリア率 --%（判定された動作がありませんでした）" : "クリア率 " + clearRate + "%（" + judgedN + "動作中）";
   var cs = $("clearState");
-  if (cs){ cs.textContent = G.failed ? "失敗…（HPが0になりました）" : "クリア！（HP " + Math.round(G.hp) + " で完走）"; cs.className = G.failed ? "fail" : "clear"; }
-  if (cs && practiceMode){ cs.textContent = "練習モードで最後まで踊りました（HP " + Math.round(G.hp) + "）"; cs.className = "clear"; }
+  if (cs){ cs.textContent = G.failed ? "完走（クリアならず）…途中でHPが0になりました" : "クリア！（HP " + Math.round(G.hp) + " で完走）"; cs.className = G.failed ? "fail" : "clear"; }
+  if (cs && practiceMode){ cs.textContent = stoppedEarly ? "練習モード：途中でやめたところまでの結果です（HP " + Math.round(G.hp) + "）" : "練習モードで最後まで踊りました（HP " + Math.round(G.hp) + "）"; cs.className = "clear"; }
+  stoppedEarly = false;
   try { onResult(clearRate, rank); } catch(e){}
   $("rScore").textContent = G.score.toLocaleString("ja-JP");
   $("rCombo").textContent = G.maxCombo;
@@ -3390,7 +3392,9 @@ function finishGame(){
   setStatus("終了！おつかれさまでした。もう一度やるなら「もう一度」を押してください。");
   $("resultPanel").scrollIntoView({ behavior:"smooth", block:"center" });
 }
+var stoppedEarly = false;
 function stopGame(){
+  if (practiceMode && G.phase === "play"){ stoppedEarly = true; finishGame(); return; } // 練習：途中まででも結果を見せる
   countRun++; clearCountTimers(); // a pending count step must never fire after STOP
   try { stopGroove(); } catch(e){}
   anchorWall = 0; anchorPos = 0; playAnchorWall = 0;
@@ -4064,7 +4068,8 @@ function autoCamRot(){
 }
 var camZoomLevel = 0.2;       // field-of-view control 0.2x – 2.0x: starts at the WIDEST end (0.2x = whole camera frame, nothing cropped) so the whole body fits; 1.0x fills the pane, above crops in
 var camVideo = $("camPreview");
-var ZOOM_MIN = 0.2;
+var ZOOM_MIN = 0.2;      // the whole camera frame just fits (contain)
+var ZOOM_FLOOR = 0.05;   // below ZOOM_MIN the picture shrinks further (0.05x = a quarter of the fitted size)
 var camViewRect = null;       // the camera picture's actual on-screen rect inside the pane {x,y,w,h} in pane px, recomputed by applyZoom: the skeleton overlay is drawn through it so the bones sit on the picture, not on the pane
 function applyZoom(){
   // SIZE + ASPECT STABILITY, split into two independent layers so the
@@ -4106,6 +4111,7 @@ function applyZoom(){
       var containW = Math.min(pw, ph * ae);  // visual width that shows the whole frame
       var w;
       if (camZoomLevel >= 1) w = coverW * camZoomLevel;
+      else if (camZoomLevel < ZOOM_MIN) w = containW * (camZoomLevel / ZOOM_MIN);
       else {
         var t = Math.max(0, Math.min(1, (camZoomLevel - ZOOM_MIN) / (1 - ZOOM_MIN)));
         w = containW + (coverW - containW) * t;
@@ -4136,10 +4142,10 @@ function applyZoom(){
     camViewRect = { x: (pw - baseW * scale) / 2, y: (ph - baseH * scale) / 2, w: baseW * scale, h: baseH * scale };
   }
   var zr = $("zoomRange"); if (zr) zr.value = Math.round(camZoomLevel * 100);
-  var zv = $("zoomVal"); if (zv) zv.textContent = camZoomLevel.toFixed(1) + "×";
+  var zv = $("zoomVal"); if (zv) zv.textContent = (camZoomLevel < 0.2 ? camZoomLevel.toFixed(2) : camZoomLevel.toFixed(1)) + "×";
 }
 function setZoom(z){
-  camZoomLevel = Math.max(ZOOM_MIN, Math.min(2, z));
+  camZoomLevel = Math.round(Math.max(ZOOM_FLOOR, Math.min(1, z)) * 100) / 100;
   applyZoom();
 }
 function applyMirror(){
@@ -6515,8 +6521,8 @@ $("camSens").addEventListener("input", function(){
 
 /* ================= camera zoom: buttons / slider / pinch / wheel ================= */
 $("zoomRange").addEventListener("input", function(){ setZoom(parseInt(this.value, 10) / 100); });
-$("zoomInBtn").addEventListener("click", function(e){ e.stopPropagation(); setZoom(camZoomLevel + 0.25); });
-$("zoomOutBtn").addEventListener("click", function(e){ e.stopPropagation(); setZoom(camZoomLevel - 0.25); });
+$("zoomInBtn").addEventListener("click", function(e){ e.stopPropagation(); setZoom(camZoomLevel + (camZoomLevel < 0.2 ? 0.05 : 0.1)); });
+$("zoomOutBtn").addEventListener("click", function(e){ e.stopPropagation(); setZoom(camZoomLevel - (camZoomLevel <= 0.2 ? 0.05 : 0.1)); });
 (function(){
   var pane = $("camPane"), pointers = {}, pinchStartDist = 0, pinchStartZoom = 1;
   function dist(){ var ks = Object.keys(pointers); if (ks.length < 2) return 0; var a = pointers[ks[0]], b = pointers[ks[1]]; return Math.hypot(a.x - b.x, a.y - b.y); }
