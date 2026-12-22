@@ -6,7 +6,7 @@
 // high-demand errors so a comment still comes from Gemini, not the fallback.
 const MODELS = process.env.GEMINI_MODEL
   ? [process.env.GEMINI_MODEL]
-  : ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
+  : ["gemini-3.5-flash-lite", "gemini-3.6-flash"];
 const API_KEY = (process.env.GEMINI_API_KEY || "").trim();
 
 const MOVE_NAMES = {
@@ -94,9 +94,9 @@ async function callGeminiModel(model, prompt) {
       headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 1024 },
+        generationConfig: { maxOutputTokens: 256 },
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(10000),
     }
   );
   const j = await res.json().catch(() => ({}));
