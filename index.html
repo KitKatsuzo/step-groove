@@ -5371,7 +5371,7 @@ try { allLog = JSON.parse(localStorage.getItem("sg_log") || "{}") || {}; } catch
 function logMove(note, kind){
   if (!note || !note.move) return;
   var k = note.move;
-  (practiceMode ? [playLog] : [playLog, allLog]).forEach(function(L){ // 練習は累計記録に入れない var e = L[k] || (L[k] = { n: 0, miss: 0, perfect: 0, great: 0, good: 0 }); e.n++; e[kind] = (e[kind] || 0) + 1; });
+  (practiceMode ? [playLog] : [playLog, allLog]).forEach(function(L){ var e = L[k] || (L[k] = { n: 0, miss: 0, perfect: 0, great: 0, good: 0 }); e.n++; e[kind] = (e[kind] || 0) + 1; });
 }
 function saveLog(){ try { localStorage.setItem("sg_log", JSON.stringify(allLog)); } catch(e){} }
 function weakList(L, minN){
