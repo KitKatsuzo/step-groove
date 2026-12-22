@@ -3373,7 +3373,7 @@ function finishGame(){
   var judgedN = G.counts.perfect + G.counts.great + G.counts.good + G.counts.miss;
   var clearRate = judgedN ? Math.round((G.counts.perfect * 100 + G.counts.great * 70 + G.counts.good * 40) / judgedN) : -1;
   var rank = clearRate < 0 ? "—" : clearRate >= 80 ? "S" : clearRate >= 60 ? "A" : clearRate >= 40 ? "B" : clearRate >= 20 ? "C" : "D";
-  $("rankBig").textContent = rank;
+  $("rankBig").textContent = practiceMode && rank !== "—" ? rank + "（練習）" : rank;
   $("clearMsg").textContent = clearRate < 0 ? "クリア率 --%（判定された動作がありませんでした）" : "クリア率 " + clearRate + "%（" + judgedN + "動作中）";
   var cs = $("clearState");
   if (cs){ cs.textContent = G.failed ? "完走（クリアならず）…途中でHPが0になりました" : "クリア！（HP " + Math.round(G.hp) + " で完走）"; cs.className = G.failed ? "fail" : "clear"; }
@@ -5371,7 +5371,7 @@ try { allLog = JSON.parse(localStorage.getItem("sg_log") || "{}") || {}; } catch
 function logMove(note, kind){
   if (!note || !note.move) return;
   var k = note.move;
-  [playLog, allLog].forEach(function(L){ var e = L[k] || (L[k] = { n: 0, miss: 0, perfect: 0, great: 0, good: 0 }); e.n++; e[kind] = (e[kind] || 0) + 1; });
+  (practiceMode ? [playLog] : [playLog, allLog]).forEach(function(L){ // 練習は累計記録に入れない var e = L[k] || (L[k] = { n: 0, miss: 0, perfect: 0, great: 0, good: 0 }); e.n++; e[kind] = (e[kind] || 0) + 1; });
 }
 function saveLog(){ try { localStorage.setItem("sg_log", JSON.stringify(allLog)); } catch(e){} }
 function weakList(L, minN){
@@ -5414,15 +5414,18 @@ document.addEventListener("click", function(e){
 }, true);
 var lastResult = null;
 function onResult(clearRate, rank){
-  saveLog();
+  if (!practiceMode) saveLog(); // 記録が残るのは本番だけ
   var key = bestKey(curSongKey || songKeyNow(), playRate);
-  var prev = bests[key], isNew = !prev || G.score > prev.score;
+  var prev = bests[key], isNew = !practiceMode && (!prev || G.score > prev.score);
   lastResult = { title: curSongTitle || songTitleNow(), rank: rank, clearRate: clearRate, score: G.score, maxCombo: G.maxCombo,
     perfect: G.counts.perfect, great: G.counts.great, good: G.counts.good, miss: G.counts.miss, rate: playRate, isNew: isNew, prev: prev };
-  if (practiceMode) isNew = false; // 練習モードの結果は自己ベストに記録しない
+  window.__sgLastResult = Object.assign({}, lastResult, { moves: JSON.parse(JSON.stringify(playLog)) }); // for Gemini coach (coach.js)
   if (isNew && G.score > 0){ bests[key] = { score: G.score, rank: rank, clearRate: clearRate, at: Date.now() }; try { localStorage.setItem("sg_best", JSON.stringify(bests)); } catch(e){} }
   var bn = $("bestNote");
-  if (bn){
+  if (bn && practiceMode){
+    bn.hidden = false;
+    bn.textContent = "🎯 練習ランク " + rank + "（記録は残りません。自己ベストは本番だけ）";
+  } else if (bn){
     if (isNew && G.score > 0){ bn.hidden = false; bn.textContent = prev ? "🏆 自己ベスト更新！（前回 " + prev.score.toLocaleString("ja-JP") + "点）" : "🏆 初記録！ この曲・速度の自己ベストになりました"; }
     else if (prev){ bn.hidden = false; bn.textContent = "自己ベスト " + prev.score.toLocaleString("ja-JP") + "点（" + prev.rank + "）まであと " + (prev.score - G.score).toLocaleString("ja-JP") + "点"; }
     else bn.hidden = true;
@@ -6738,5 +6741,6 @@ window.__sgInit = true;
   } catch(e){}
 })();
 </script>
+<script src="coach.js" defer></script>
 </body>
 </html>
