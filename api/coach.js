@@ -2,7 +2,11 @@
 // Sends ONLY result numbers to the Gemini Developer API free tier.
 // Camera video never leaves the device. Key lives in Vercel env vars.
 "use strict";
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+// Flash-Lite first: fastest and highest free-tier limits; fall through on
+// high-demand errors so a comment still comes from Gemini, not the fallback.
+const MODELS = process.env.GEMINI_MODEL
+  ? [process.env.GEMINI_MODEL]
+  : ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
 const API_KEY = (process.env.GEMINI_API_KEY || "").trim();
 
 const MOVE_NAMES = {
@@ -82,10 +86,9 @@ function fallbackComment(r) {
 }
 
 
-async function callGemini(prompt) {
-  if (!API_KEY) throw new Error("GEMINI_API_KEY is not set");
+async function callGeminiModel(model, prompt) {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
@@ -93,7 +96,7 @@ async function callGemini(prompt) {
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: { maxOutputTokens: 1024 },
       }),
-      signal: AbortSignal.timeout(25000),
+      signal: AbortSignal.timeout(12000),
     }
   );
   const j = await res.json().catch(() => ({}));
@@ -105,12 +108,22 @@ async function callGemini(prompt) {
   return text;
 }
 
+async function callGemini(prompt) {
+  if (!API_KEY) throw new Error("GEMINI_API_KEY is not set");
+  let lastErr;
+  for (const model of MODELS) {
+    try { return { text: await callGeminiModel(model, prompt), model }; }
+    catch (e) { lastErr = e; console.error("coach model failed:", model, e.message); }
+  }
+  throw lastErr;
+}
+
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
   const result = sanitizeResult(req.body || {});
   try {
-    const comment = await callGemini(buildPrompt(result));
-    return res.status(200).json({ comment, source: "gemini", model: MODEL });
+    const { text, model } = await callGemini(buildPrompt(result));
+    return res.status(200).json({ comment: text, source: "gemini", model });
   } catch (e) {
     console.error("coach fallback:", e.message);
     return res.status(200).json({
