@@ -1982,6 +1982,7 @@ var SONG_PHRASES = {
     ["WAVE_L","WAVE_R","ROCK","PUSH","JUMP","PUSH","ROCK",null]
   ]
 };
+SONG_PHRASES.dance2 = SONG_PHRASES.meme; // preset clip is the same song: use its kata, not demo
 /* ============ choreography timeline (動画と判定の対応表) ============
    YouTube embeds cannot be video-analysed from here (the iframe's
    contents are unreadable), so each song carries a HAND-MADE table:
@@ -2035,7 +2036,7 @@ var SONGS = {
      YouTube source and no hand-made timeline; the entry exists so the
      fallback phrase chart has a BPM / offset home while the preset is
      selected (SONG_PHRASES lookup falls back to demo phrases). */
-  dance2:{ title:"女々しくて（短い）", bpm:158, ytId:"", offset:0 },
+  dance2:{ title:"女々しくて（短い）", bpm:175, ytId:"", offset:0 },
   /* suki = 好きすぎて滅（フル・YouTube）: M!LK「好きすぎて滅！」の反転
      ダンス練習動画。BPMはコード解析で約147と確認済み — オフセットの
      ±0.1s調整と判定ずらしで合わせる前提。対応表はなく、判定は
@@ -2146,7 +2147,8 @@ function makeChart(duration){
     if ((phraseIdx === 0 || phraseIdx === totalPhrases - 1) && (b % 2 === 1)) continue; // soft intro / outro
     var t = b * BEAT;
     if (t > 0.2 && t < duration - 0.4){
-      notes.push({ t:t, judged:false, el:null, move: mv, section: sec ? sec.label : "" });
+      var approxYt = (currentSong === "meme" || currentSong === "lilac"); // no extracted skeleton: hand-made timeline, wider window
+      notes.push({ t:t, judged:false, el:null, move: mv, section: sec ? sec.label : "", win: approxYt ? 0.55 : undefined });
     }
   }
   notes.sort(function(a,b){ return a.t - b.t; });
