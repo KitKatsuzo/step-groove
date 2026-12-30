@@ -4705,11 +4705,11 @@ function makePoseDetector(){
             minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
           });
         };
-        return make("GPU").then(function(lm){ return { lm: lm, delegate: "GPU" }; },
-          function(){ return make("CPU").then(function(lm){ return { lm: lm, delegate: "CPU" }; }); });
+        return make("GPU").then(function(lm){ return { lm: lm, delegate: "GPU", make: make }; },
+          function(){ return make("CPU").then(function(lm){ return { lm: lm, delegate: "CPU", make: make }; }); });
       });
     }).then(function(r){
-      det._lm = r.lm;
+      det._lm = r.lm; det._delegate = r.delegate; det._make = r.make;
       try { setStatus("骨格検知で動作中です（" + r.delegate + "版）。"); } catch(e){}
     }, function(err){
       try { setStatus("骨格検知を読み込めませんでした（" + (err && err.message ? err.message : err) + "）。ゾーン検知で判定を続けます。"); } catch(e){}
@@ -4720,7 +4720,18 @@ function makePoseDetector(){
     if (!det._lm) return Promise.reject(new Error("pose detector not initialized"));
     var img = input && input.image;
     det._ts = Math.max(det._ts + 1, performance.now());
-    var res = det._lm.detectForVideo(img, det._ts);
+    var res;
+    try { res = det._lm.detectForVideo(img, det._ts); }
+    catch(e){
+      if (det._delegate === "GPU" && det._make && !det._cpuP){
+        det._cpuP = det._make("CPU").then(function(lm){
+          det._lm = lm; det._delegate = "CPU";
+          try { setStatus("骨格検知で動作中です（CPU版）。"); } catch(e2){}
+        });
+        return det._cpuP.then(function(){ return det.send(input); });
+      }
+      throw e;
+    }
     var lm = (res && res.landmarks && res.landmarks[0]) || null;
     if (det._cb) det._cb({ poseLandmarks: lm });
     return Promise.resolve();
