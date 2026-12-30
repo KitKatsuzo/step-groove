@@ -4722,7 +4722,7 @@ function makePoseDetector(){
     det._ts = Math.max(det._ts + 1, performance.now());
     var res;
     try { res = det._lm.detectForVideo(img, det._ts); }
-    catch(e){
+    catch(e){ window.__sgLastPoseErr = (e && e.message) ? e.message : String(e);
       if (det._delegate === "GPU" && det._make && !det._cpuP){
         det._cpuP = det._make("CPU").then(function(lm){
           det._lm = lm; det._delegate = "CPU";
@@ -5036,7 +5036,7 @@ function sendCamPose(){
   if (poseBusy || nowMs - poseLastSend < minGap || nowMs < poseCooldownUntil) return false;
   poseBusy = true; poseLastSend = nowMs; poseSendStartedAt = nowMs;
   var seq = ++poseSendSeq, det = poseDetector, p;
-  try { p = det.send({ image: camVideo }); } catch(e){ poseBusy = false; poseFallback("骨格検知の実行に失敗"); return false; }
+  try { p = det.send({ image: camVideo }); } catch(e){ poseBusy = false; poseFallback("骨格検知の実行に失敗: " + (window.__sgLastPoseErr || "")); return false; }
   var settle = function(){
     if (seq !== poseSendSeq) return; // superseded / discarded instance
     poseBusy = false;
