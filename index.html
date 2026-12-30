@@ -4684,6 +4684,56 @@ function onPoseResults(res){
    the controls. Progress (elapsed seconds) is shown in the pose
    status; a 15s watchdog falls back to zone detection, and the
    preview / game keep running either way. */
+
+/* Pose detector factory: try the classic MediaPipe Pose (GPU/WebGL)
+   first; if its initialize() rejects (WebGL context creation failed —
+   hardware acceleration off, GPU process down), fall back to the
+   Tasks Vision PoseLandmarker on the CPU delegate, which needs no
+   WebGL. Same interface either way: setOptions / onResults /
+   initialize() -> Promise / send({image}) -> Promise. */
+function makePoseDetector(){
+  var det = { _cb: null, _lm: null, _ts: 0, _classic: null };
+  det.setOptions = function(){};
+  det.onResults = function(cb){ det._cb = cb; };
+  det.initialize = function(){
+    var classic = null;
+    try {
+      classic = new window.Pose({ locateFile: function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/" + f; } });
+      classic.setOptions({ modelComplexity: 0, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+      classic.onResults(function(res){ if (det._cb) det._cb(res); });
+    } catch(e){ classic = null; }
+    var tryCpu = function(){
+      return import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs").then(function(tv){
+        return tv.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm").then(function(fileset){
+          return tv.PoseLandmarker.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "CPU" },
+            runningMode: "VIDEO", numPoses: 1,
+            minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+          });
+        });
+      }).then(function(lm){ det._lm = lm; });
+    };
+    if (!classic) return tryCpu();
+    var p = null;
+    try { p = classic.initialize(); } catch(e){ p = null; }
+    if (p && p.then) return p.then(function(){ det._classic = classic; }, function(){ return tryCpu(); });
+    det._classic = classic;
+    return Promise.resolve();
+  };
+  det.send = function(input){
+    if (det._lm){
+      var img = input && input.image;
+      det._ts = Math.max(det._ts + 1, performance.now());
+      var res = det._lm.detectForVideo(img, det._ts);
+      var lm = (res && res.landmarks && res.landmarks[0]) || null;
+      if (det._cb) det._cb({ poseLandmarks: lm });
+      return Promise.resolve();
+    }
+    if (det._classic) return det._classic.send(input);
+    return Promise.reject(new Error("pose detector not initialized"));
+  };
+  return det;
+}
 function startPoseDetection(){
   poseFailed = false; poseReady = false; posePts = null; poseBase = null; poseHipHist = [];
   poseBusy = false; poseCooldownUntil = 0; poseSendSeq++;
@@ -4705,7 +4755,7 @@ function startPoseDetection(){
       if (!camOn || poseFailed) return;
       try {
         if (!poseDetector){
-          var det = new window.Pose({ locateFile: function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/" + f; } });
+          var det = makePoseDetector();
           det.setOptions({ modelComplexity: 0, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
           /* identity guard: results from a discarded (wedged) instance
              must never revive or overwrite the current detector */
@@ -5041,7 +5091,7 @@ function prepareDancerPose(){
     whenIdle(function(){
       try {
         if (!dancerPose){
-          var det = new window.Pose({ locateFile: function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/" + f; } });
+          var det = makePoseDetector();
           det.setOptions({ modelComplexity: 0, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
           det.onResults(function(res){ if (dancerPose === det) onDancerResults(res); });
           dancerPose = det;
@@ -5710,7 +5760,7 @@ $("anaBtn").addEventListener("click", function(){
     var crop = document.createElement("canvas"), xc = crop.getContext("2d");
     ana = { stream: stream, v: v, frames: [], busy: false, last: -1, box: null, det: null, timer: 0, id: id, aspect: 16 / 9 };
     stream.getVideoTracks()[0].addEventListener("ended", function(){ if (ana) anaStop("画面の共有が止まったので解析を中止しました。"); });
-    var det = new window.Pose({ locateFile: function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/" + f; } });
+    var det = makePoseDetector();
     det.setOptions({ modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
     ana.det = det;
     var sent = null;
