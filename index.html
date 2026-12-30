@@ -1913,7 +1913,7 @@ var sgWebglAlertGuard = true;
 (function(){ var origAlert = window.alert;
   window.alert = function(msg){
     if (String(msg).indexOf("WebGL canvas context") >= 0){ window.__sgWebglFailed = true;
-      try { setStatus("骨格検知に必要なWebGLが使えませんでした。ブラウザ設定でハードウェアアクセラレーションをONにして再起動するか、他のタブを閉じて開き直してください。ゾーン検知で判定は続けられます。"); } catch(e){}
+      try { setStatus("WebGLが使えないため、CPU版の骨格検知に切り替えています…"); } catch(e){}
       return;
     }
     return origAlert.apply(window, arguments);
@@ -4711,7 +4711,7 @@ function makePoseDetector(){
             minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
           });
         });
-      }).then(function(lm){ det._lm = lm; });
+      }).then(function(lm){ det._lm = lm; try { setStatus("CPU版の骨格検知で動作中です。"); } catch(e){} }, function(err){ try { setStatus("CPU版の骨格検知も読み込めませんでした（" + (err && err.message ? err.message : err) + "）。ゾーン検知で判定を続けます。"); } catch(e){} throw err; });
     };
     if (!classic) return tryCpu();
     var p = null;
