@@ -4692,58 +4692,38 @@ function onPoseResults(res){
    WebGL. Same interface either way: setOptions / onResults /
    initialize() -> Promise / send({image}) -> Promise. */
 function makePoseDetector(){
-  var det = { _cb: null, _lm: null, _ts: 0, _classic: null };
+  var det = { _cb: null, _lm: null, _ts: 0 };
   det.setOptions = function(){};
   det.onResults = function(cb){ det._cb = cb; };
   det.initialize = function(){
-    var classic = null;
-    try {
-      classic = new window.Pose({ locateFile: function(f){ return "https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/" + f; } });
-      classic.setOptions({ modelComplexity: 0, smoothLandmarks: true, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-      classic.onResults(function(res){ if (det._cb) det._cb(res); });
-    } catch(e){ classic = null; }
-    var tryCpu = det._makeCpu = function(){
-      return import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs").then(function(tv){
-        return tv.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm").then(function(fileset){
+    return import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs").then(function(tv){
+      return tv.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm").then(function(fileset){
+        var make = function(delegate){
           return tv.PoseLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "CPU" },
+            baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: delegate },
             runningMode: "VIDEO", numPoses: 1,
             minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
           });
-        });
-      }).then(function(lm){ det._lm = lm; try { setStatus("CPU版の骨格検知で動作中です。"); } catch(e){} }, function(err){ try { setStatus("CPU版の骨格検知も読み込めませんでした（" + (err && err.message ? err.message : err) + "）。ゾーン検知で判定を続けます。"); } catch(e){} throw err; });
-    };
-    if (!classic) return tryCpu();
-    var p = null;
-    try { p = classic.initialize(); } catch(e){ p = null; }
-    if (p && p.then) return p.then(function(){ det._classic = classic; }, function(){ return tryCpu(); });
-    det._classic = classic;
-    return Promise.resolve();
-  };
-  det._tryCpu = null;
-  det.send = function(input){
-    if (!det._lm && det._classic && window.__sgWebglFailed){
-      if (!det._cpuP) det._cpuP = det._makeCpu();
-      return det._cpuP.then(function(){ return det.send(input); });
-    }
-    if (det._lm){
-      var img = input && input.image;
-      det._ts = Math.max(det._ts + 1, performance.now());
-      var res = det._lm.detectForVideo(img, det._ts);
-      var lm = (res && res.landmarks && res.landmarks[0]) || null;
-      if (det._cb) det._cb({ poseLandmarks: lm });
-      return Promise.resolve();
-    }
-    if (det._classic){
-      var cp;
-      try { cp = det._classic.send(input); } catch(e){ cp = Promise.reject(e); }
-      if (cp && cp.catch) return cp.catch(function(){
-        if (!det._cpuP) det._cpuP = det._makeCpu();
-        return det._cpuP.then(function(){ return det.send(input); });
+        };
+        return make("GPU").then(function(lm){ return { lm: lm, delegate: "GPU" }; },
+          function(){ return make("CPU").then(function(lm){ return { lm: lm, delegate: "CPU" }; }); });
       });
-      return cp;
-    }
-    return Promise.reject(new Error("pose detector not initialized"));
+    }).then(function(r){
+      det._lm = r.lm;
+      try { setStatus("骨格検知で動作中です（" + r.delegate + "版）。"); } catch(e){}
+    }, function(err){
+      try { setStatus("骨格検知を読み込めませんでした（" + (err && err.message ? err.message : err) + "）。ゾーン検知で判定を続けます。"); } catch(e){}
+      throw err;
+    });
+  };
+  det.send = function(input){
+    if (!det._lm) return Promise.reject(new Error("pose detector not initialized"));
+    var img = input && input.image;
+    det._ts = Math.max(det._ts + 1, performance.now());
+    var res = det._lm.detectForVideo(img, det._ts);
+    var lm = (res && res.landmarks && res.landmarks[0]) || null;
+    if (det._cb) det._cb({ poseLandmarks: lm });
+    return Promise.resolve();
   };
   return det;
 }
