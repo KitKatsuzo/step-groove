@@ -4692,49 +4692,63 @@ function onPoseResults(res){
    WebGL. Same interface either way: setOptions / onResults /
    initialize() -> Promise / send({image}) -> Promise. */
 function makePoseDetector(){
-  var det = { _cb: null, _lm: null, _ts: 0 };
+  var det = { _cb: null, _detector: null };
   det.setOptions = function(){};
   det.onResults = function(cb){ det._cb = cb; };
+  function loadScript(src){
+    return new Promise(function(resolve, reject){
+      var sc = document.createElement("script");
+      sc.src = src; sc.onload = resolve; sc.onerror = function(){ reject(new Error("load failed: " + src)); };
+      document.head.appendChild(sc);
+    });
+  }
   det.initialize = function(){
-    return import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs").then(function(tv){
-      return tv.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm").then(function(fileset){
-        var make = function(delegate){
-          return tv.PoseLandmarker.createFromOptions(fileset, {
-            baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: delegate },
-            runningMode: "VIDEO", numPoses: 1,
-            minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
-          });
-        };
-        return make("GPU").then(function(lm){ return { lm: lm, delegate: "GPU", make: make }; },
-          function(){ return make("CPU").then(function(lm){ return { lm: lm, delegate: "CPU", make: make }; }); });
+    if (window.__sgMoveNetP) return window.__sgMoveNetP.then(function(d){ det._detector = d; });
+    var base = "https://cdn.jsdelivr.net/npm/";
+    window.__sgMoveNetP = loadScript(base + "@tensorflow/tfjs-core@4.22.0/dist/tf-core.min.js")
+      .then(function(){ return loadScript(base + "@tensorflow/tfjs-converter@4.22.0/dist/tf-converter.min.js"); })
+      .then(function(){ return loadScript(base + "@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js"); })
+      .then(function(){
+        tf.wasm.setWasmPaths(base + "@tensorflow/tfjs-backend-wasm@4.22.0/dist/");
+        return tf.setBackend("wasm");
+      })
+      .then(function(){ return tf.ready(); })
+      .then(function(){ return loadScript(base + "@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"); })
+      .then(function(){
+        return poseDetection.createDetector(poseDetection.SupportedModels.MoveNet, {
+          modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING
+        });
       });
-    }).then(function(r){
-      det._lm = r.lm; det._delegate = r.delegate; det._make = r.make;
-      try { setStatus("骨格検知で動作中です（" + r.delegate + "版）。"); } catch(e){}
+    return window.__sgMoveNetP.then(function(d){
+      det._detector = d;
+      try { setStatus("骨格検知で動作中です（CPU版）。"); } catch(e){}
     }, function(err){
+      window.__sgMoveNetP = null;
       try { setStatus("骨格検知を読み込めませんでした（" + (err && err.message ? err.message : err) + "）。ゾーン検知で判定を続けます。"); } catch(e){}
       throw err;
     });
   };
+  var MAP = [0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28];
   det.send = function(input){
-    if (!det._lm) return Promise.reject(new Error("pose detector not initialized"));
+    if (!det._detector) return Promise.reject(new Error("pose detector not initialized"));
     var img = input && input.image;
-    det._ts = Math.max(det._ts + 1, performance.now());
-    var res;
-    try { res = det._lm.detectForVideo(img, det._ts); }
-    catch(e){ window.__sgLastPoseErr = (e && e.message) ? e.message : String(e);
-      if (det._delegate === "GPU" && det._make && !det._cpuP){
-        det._cpuP = det._make("CPU").then(function(lm){
-          det._lm = lm; det._delegate = "CPU";
-          try { setStatus("骨格検知で動作中です（CPU版）。"); } catch(e2){}
+    var w = img.videoWidth || img.width || 1, h = img.videoHeight || img.height || 1;
+    return det._detector.estimatePoses(img).then(function(poses){
+      var lm = null;
+      if (poses && poses[0] && poses[0].keypoints){
+        lm = new Array(33);
+        for (var i = 0; i < 33; i++) lm[i] = { x: 0.5, y: 0.5, z: 0, visibility: 0 };
+        poses[0].keypoints.forEach(function(kp, idx){
+          var p = { x: kp.x / w, y: kp.y / h, z: 0, visibility: kp.score || 0 };
+          lm[MAP[idx]] = p;
         });
-        return det._cpuP.then(function(){ return det.send(input); });
+        lm[1] = lm[2]; lm[3] = lm[2]; lm[4] = lm[5]; lm[6] = lm[5];
+        lm[9] = lm[0]; lm[10] = lm[0];
+        lm[17] = lm[15]; lm[18] = lm[16]; lm[19] = lm[15]; lm[20] = lm[16]; lm[21] = lm[15]; lm[22] = lm[16];
+        lm[29] = lm[27]; lm[30] = lm[28]; lm[31] = lm[27]; lm[32] = lm[28];
       }
-      throw e;
-    }
-    var lm = (res && res.landmarks && res.landmarks[0]) || null;
-    if (det._cb) det._cb({ poseLandmarks: lm });
-    return Promise.resolve();
+      if (det._cb) det._cb({ poseLandmarks: lm });
+    }, function(e){ window.__sgLastPoseErr = (e && e.message) ? e.message : String(e); throw e; });
   };
   return det;
 }
