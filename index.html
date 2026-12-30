@@ -1906,6 +1906,19 @@
 (function(){
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
+/* MediaPipe alerts internally when WebGL context creation fails
+   (hardware acceleration off / GPU process down / too many contexts).
+   Swallow that one alert and let the in-page fallback explain instead. */
+var sgWebglAlertGuard = true;
+(function(){ var origAlert = window.alert;
+  window.alert = function(msg){
+    if (String(msg).indexOf("WebGL canvas context") >= 0){
+      try { setStatus("骨格検知に必要なWebGLが使えませんでした。ブラウザ設定でハードウェアアクセラレーションをONにして再起動するか、他のタブを閉じて開き直してください。ゾーン検知で判定は続けられます。"); } catch(e){}
+      return;
+    }
+    return origAlert.apply(window, arguments);
+  };
+})();
 var BPM = 158, BEAT = 60 / BPM;
 var TRAVEL = 1.55;               // seconds a note is visible before the line
 var W_PERFECT = 0.13, W_GREAT = 0.25, W_GOOD = 0.40; // YouTube / chart notes
