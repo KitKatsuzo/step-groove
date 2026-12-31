@@ -313,3 +313,23 @@ css.textContent=
 "}";
 document.head.appendChild(css);
 })();
+
+// --- スマホ表示 v2: 既存CSSの42%小窓を上書きしてYouTubeを主役に ---
+(function(){
+"use strict";
+var css=document.createElement("style");
+css.textContent=
+"@media (max-width:900px){"+
+" body .stage #ytWrap,body .stage.playing #ytWrap{display:block!important;width:100%!important;max-width:100%!important;margin:0!important;}"+
+" body .stage #ytWrap .ratio{width:100%!important;height:auto!important;padding-top:56.25%!important;}"+
+" body .stage #ytPlayer,body .stage #ytWrap iframe{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;}"+
+" body .stage #refWrap{width:100%!important;}"+
+" body .stage #camPane{position:fixed!important;right:8px!important;bottom:110px!important;width:24vw!important;height:auto!important;z-index:55!important;}"+
+" #ytSwapBtn,#refSwapBtn,#camSwapBtn{display:none!important;}"+
+"}"+
+"@media (orientation:landscape) and (max-height:600px){"+
+" body .stage #ytWrap .ratio{height:100dvh!important;padding-top:0!important;}"+
+" body .stage #camPane{width:16vw!important;bottom:8px!important;}"+
+"}";
+document.head.appendChild(css);
+})();
