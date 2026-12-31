@@ -100,7 +100,7 @@ function panel(){
    '取り込んだ骨格はこの端末に保存され、その曲は骨格判定で遊べる。<br>'+
    '<input id="sg2url" placeholder="YouTube URL" style="width:100%;padding:10px;border-radius:10px;margin:8px 0;">'+
    '<button type="button" class="btn" id="sg2rec" style="width:100%;">画面共有で取り込む</button>'+
-   '<label class="btn" style="display:block;width:100%;margin-top:8px;text-align:center;cursor:pointer;">📱 画面録画ファイルから取り込む<input type="file" id="sg2file" accept="video/*" style="display:none;"></label>'+'<button type="button" class="btn" id="sg2play" style="width:100%;margin-top:8px;">取り込んだ曲で遊ぶ</button>'+
+   '<button type="button" class="btn" id="sg2sb" style="width:100%;margin-top:8px;">🔗 リンクだけで取り込む（ストーリーボード試作）</button>'+'<label class="btn" style="display:block;width:100%;margin-top:8px;text-align:center;cursor:pointer;">📱 画面録画ファイルから取り込む<input type="file" id="sg2file" accept="video/*" style="display:none;"></label>'+'<button type="button" class="btn" id="sg2play" style="width:100%;margin-top:8px;">取り込んだ曲で遊ぶ</button>'+
    '<div id="sg2msg" style="margin-top:8px;"></div><div id="sg2stage"></div>';
   var bar=$("sg2bar");
   if(bar&&bar.parentNode)bar.parentNode.insertBefore(box,bar.nextSibling);else document.body.insertBefore(box,document.body.firstChild);
@@ -137,6 +137,60 @@ function panel(){
     }).catch(function(e){$("sg2msg").textContent="画面共有ができなかった（"+e.message+"）。PCのChromeで試して。";});
   });
 
+
+  $("sg2sb").addEventListener("click",function(){
+    var id=ytId($("sg2url").value.trim());
+    if(!id){$("sg2msg").textContent="YouTube URLを入れて。";return;}
+    $("sg2msg").textContent="ストーリーボードを取得中…";
+    fetch("/api/storyboard?id="+id).then(function(r){return r.json();}).then(function(j){
+      if(j.error)throw new Error(j.error);
+      var levels=j.spec.split("|");
+      var base=levels[0];
+      // pick highest level: last groups of 8 fields after base url template
+      var best=null;
+      for(var i=1;i+7<levels.length;i+=8){
+        best={w:+levels[i],h:+levels[i+1],count:+levels[i+2],cols:+levels[i+3],rows:+levels[i+4],interval:+levels[i+5],name:levels[i+6],sigh:levels[i+7],level:(i-1)/8};
+      }
+      if(!best)throw new Error("spec parse failed");
+      var perSheet=best.cols*best.rows;
+      var sheets=Math.ceil(best.count/perSheet);
+      $("sg2msg").textContent="コマ取得中… 全"+best.count+"コマ（"+best.w+"x"+best.h+"、約"+(best.interval/1000)+"秒間隔）";
+      return detector().then(function(det){
+        var frames=[],chain=Promise.resolve();
+        for(var sh=0;sh<sheets;sh++)(function(sh){
+          chain=chain.then(function(){
+            return new Promise(function(resolve){
+              var img=new Image();img.crossOrigin="anonymous";
+              img.onload=function(){
+                var c=document.createElement("canvas");c.width=best.w;c.height=best.h;
+                var ctx=c.getContext("2d"),jobs=[];
+                for(var t=0;t<perSheet;t++){
+                  var idx=sh*perSheet+t;if(idx>=best.count)break;
+                  ctx.drawImage(img,(t%best.cols)*best.w,Math.floor(t/best.cols)*best.h,best.w,best.h,0,0,best.w,best.h);
+                  (function(idx){
+                    var snap=document.createElement("canvas");snap.width=best.w;snap.height=best.h;
+                    snap.getContext("2d").drawImage(c,0,0);
+                    jobs.push(det.estimatePoses(snap).then(function(poses){
+                      var p=pts(poses,best.w,best.h);
+                      if(p)frames.push([Math.round(idx*best.interval/100)/10,p]);
+                    }).catch(function(){}));
+                  })(idx);
+                }
+                Promise.all(jobs).then(resolve);
+              };
+              img.onerror=function(){resolve();};
+              img.src=base.replace("$L",best.level).replace("$N",best.name).replace("$M",sh)+"?sigh="+best.sigh;
+            });
+          });
+        })(sh);
+        return chain.then(function(){
+          frames.sort(function(a,b){return a[0]-b[0];});
+          try{localStorage.setItem("sg2_song_"+id,JSON.stringify(frames));}catch(e){$("sg2msg").textContent="保存に失敗（容量不足かも）。";return;}
+          $("sg2msg").textContent="✅ リンク取り込み完了："+frames.length+"/"+best.count+"コマで骨格が取れた。「取り込んだ曲で遊ぶ」を押して。";
+        });
+      });
+    }).catch(function(e){$("sg2msg").textContent="リンク取り込みに失敗（"+e.message+"）。Vercel版で開いてるか確認して。";});
+  });
   $("sg2file").addEventListener("change",function(ev){
     var f=ev.target.files&&ev.target.files[0];if(!f)return;
     var id=ytId($("sg2url").value.trim())||("file_"+f.name.replace(/[^A-Za-z0-9_-]/g,"_").slice(0,40));
