@@ -100,7 +100,7 @@ function panel(){
    '取り込んだ骨格はこの端末に保存され、その曲は骨格判定で遊べる。<br>'+
    '<input id="sg2url" placeholder="YouTube URL" style="width:100%;padding:10px;border-radius:10px;margin:8px 0;">'+
    '<button type="button" class="btn" id="sg2rec" style="width:100%;">画面共有で取り込む</button>'+
-   '<button type="button" class="btn" id="sg2play" style="width:100%;margin-top:8px;">取り込んだ曲で遊ぶ</button>'+
+   '<label class="btn" style="display:block;width:100%;margin-top:8px;text-align:center;cursor:pointer;">📱 画面録画ファイルから取り込む<input type="file" id="sg2file" accept="video/*" style="display:none;"></label>'+'<button type="button" class="btn" id="sg2play" style="width:100%;margin-top:8px;">取り込んだ曲で遊ぶ</button>'+
    '<div id="sg2msg" style="margin-top:8px;"></div><div id="sg2stage"></div>';
   var bar=$("sg2bar");
   if(bar&&bar.parentNode)bar.parentNode.insertBefore(box,bar.nextSibling);else document.body.insertBefore(box,document.body.firstChild);
@@ -136,8 +136,34 @@ function panel(){
       });
     }).catch(function(e){$("sg2msg").textContent="画面共有ができなかった（"+e.message+"）。PCのChromeで試して。";});
   });
+
+  $("sg2file").addEventListener("change",function(ev){
+    var f=ev.target.files&&ev.target.files[0];if(!f)return;
+    var id=ytId($("sg2url").value.trim())||("file_"+f.name.replace(/[^A-Za-z0-9_-]/g,"_").slice(0,40));
+    detector().then(function(det){
+      var v=document.createElement("video");v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(f);
+      v.style.cssText="width:100%;border-radius:12px;margin-top:8px;";
+      $("sg2stage").innerHTML="";$("sg2stage").appendChild(v);
+      var frames=[],busy=false;
+      $("sg2msg").textContent="録画から骨格を取り込み中…最後まで流れるのを待って。";
+      v.addEventListener("timeupdate",function(){
+        if(busy)return;busy=true;
+        det.estimatePoses(v).then(function(poses){
+          var p=pts(poses,v.videoWidth||1,v.videoHeight||1);
+          if(p)frames.push([Math.round(v.currentTime*10)/10,p]);
+          busy=false;
+        }).catch(function(){busy=false;});
+      });
+      v.addEventListener("ended",function(){
+        try{localStorage.setItem("sg2_song_"+id,JSON.stringify(frames));}catch(e){$("sg2msg").textContent="保存に失敗（容量不足かも）。短い録画で試して。";return;}
+        $("sg2msg").textContent="✅ 取り込み完了："+frames.length+"フレーム保存した（ID: "+id+"）。URL欄に同じIDかURLを入れて「取り込んだ曲で遊ぶ」を押して。";
+        if(!$("sg2url").value.trim())$("sg2url").value=id;
+      });
+      v.play().catch(function(e){$("sg2msg").textContent="動画を再生できなかった（"+e.message+"）。";});
+    }).catch(function(e){$("sg2msg").textContent="骨格検知を読み込めなかった（"+e.message+"）。";});
+  });
   $("sg2play").addEventListener("click",function(){
-    var id=ytId($("sg2url").value.trim());
+    var id=ytId($("sg2url").value.trim())||$("sg2url").value.trim();
     var raw=id&&localStorage.getItem("sg2_song_"+id);
     if(!raw){$("sg2msg").textContent="先に取り込んで。保存済みの曲がない。";return;}
     var frames=JSON.parse(raw);
