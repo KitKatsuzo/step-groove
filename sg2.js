@@ -291,3 +291,25 @@ function addBtn(){
 }
 setInterval(addBtn,1000);
 })();
+
+// --- スマホ本命表示: YouTube大表示、棒人間と操作系は隠す、横画面は余らせない ---
+(function(){
+"use strict";
+var css=document.createElement("style");
+css.textContent=
+"@media (max-width:900px){"+
+" #dancerCanvas,#dollWrap,#dancerState,#dZoomBtn{display:none!important;}"+
+" #playTools{display:none!important;}"+
+" #refWrap{position:relative;width:100%!important;max-width:100%!important;}"+
+" #bodyYt,#bodyYt iframe,#refVideo{width:100%!important;height:56.25vw!important;max-height:100dvh;}"+
+" #camPane{width:26vw!important;opacity:.85;}"+
+"}"+
+"@media (orientation:landscape) and (max-height:600px){"+
+" #sg2bar,#sg2import{display:none!important;}"+
+" #stage,#refWrap{width:100vw!important;height:100dvh!important;max-width:100vw!important;margin:0!important;}"+
+" #bodyYt,#bodyYt iframe,#refVideo{width:100vw!important;height:100dvh!important;}"+
+" #camPane{width:18vw!important;}"+
+" #lane{height:14dvh!important;}"+
+"}";
+document.head.appendChild(css);
+})();
