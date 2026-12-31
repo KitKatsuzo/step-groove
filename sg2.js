@@ -256,3 +256,38 @@ function panel(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",panel);else panel();
 })();
+
+// --- スマホで楽しめる表示: 縦画面でダンサー大きく、判定大きく、余計なものを畳む ---
+(function(){
+"use strict";
+var css=document.createElement("style");
+css.textContent=
+"@media (max-width:760px){"+
+" body{font-size:17px;}"+
+" #sg2bar,#sg2import{margin:6px;padding:10px;font-size:14px;}"+
+" #stage,#refWrap{width:100%!important;max-width:100%!important;}"+
+" #refVideo,#bodyYt iframe{width:100%!important;height:auto!important;aspect-ratio:16/9;}"+
+" #camPane{position:fixed!important;right:8px;bottom:8px;width:32vw!important;max-width:160px;z-index:60;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.5);}"+
+" #judgePop{font-size:15vw!important;font-weight:900;text-shadow:0 3px 14px rgba(0,0,0,.7);}"+
+" #comboBig,#comboNum{font-size:11vw!important;}"+
+" #scoreVal,#sideScoreVal{font-size:8vw!important;}"+
+" .btn{min-height:52px;font-size:17px;}"+
+" #setupPanel .btn{width:100%;margin:4px 0;}"+
+" #moveQueue{transform:scale(1.15);transform-origin:left center;}"+
+"}";
+document.head.appendChild(css);
+function addBtn(){
+  var bar=document.getElementById("sg2bar");if(!bar||document.getElementById("sg2fs"))return;
+  var b=document.createElement("button");b.type="button";b.className="btn";b.id="sg2fs";
+  b.style.cssText="width:100%;margin-top:8px;min-height:52px;";
+  b.textContent="📱 全画面で遊ぶ（画面が消えないようにする）";
+  b.addEventListener("click",function(){
+    var el=document.documentElement;
+    if(el.requestFullscreen)el.requestFullscreen().catch(function(){});
+    if(navigator.wakeLock)navigator.wakeLock.request("screen").catch(function(){});
+    if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("portrait").catch(function(){});
+  });
+  bar.appendChild(b);
+}
+setInterval(addBtn,1000);
+})();
