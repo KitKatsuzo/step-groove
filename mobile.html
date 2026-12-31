@@ -3189,7 +3189,7 @@ refVideo.addEventListener("loadedmetadata", function(){
 /* ================= built-in preset: 恋ダンス（動画ファイル） =================
    The clip the user provided (a ~48s screen recording of a single
    dancer performing 恋ダンス), compressed for web delivery to
-   assets/koi-dance.mp4 (960x428, H.264, AAC audio kept, ~2.3MB) and
+   koi.mp4 (960x428, H.264, AAC audio kept, ~2.3MB) and
    bundled with the page. Selecting it needs NO file picker: the
    preset simply points the existing reference <video> element at the
    bundled file, after which EVERYTHING downstream is the ordinary
@@ -3200,7 +3200,7 @@ refVideo.addEventListener("loadedmetadata", function(){
    there, that stretch is "判定なし" as before. Model preparation
    happens here on the setup screen, so スタート still only switches
    the layout, starts the count-in and plays the video. */
-var PRESET_VIDEO_SRC = "assets/koi-dance.mp4";
+var PRESET_VIDEO_SRC = "koi.mp4";
 var presetActive = false;
 /* Lazy loading: the built-in clips are NOT fetched on page load. The
    default card is merely marked selected and its clip stays pending
@@ -3255,7 +3255,7 @@ $("presetKoiBtn").addEventListener("click", function(){ selectKoiFilePreset(); }
    「女々しくて」 in sync in a white studio (~48s screen recording,
    2424x1080). So the dancer
    Pose extraction cannot flicker between two people, the bundled file
-   assets/dance2.mp4 is CROPPED to the left dancer at compression time
+   memeshikute.mp4 is CROPPED to the left dancer at compression time
    (crop 960x1080 at x=460 of the source, scaled to 540x608, H.264,
    AAC audio kept, ~2.5MB). The crop range was decided from frames
    sampled across the whole clip: the left dancer's full body —
@@ -3270,7 +3270,7 @@ $("presetKoiBtn").addEventListener("click", function(){ selectKoiFilePreset(); }
    fall back to the plain 8-beat phrase chart, as before. Model
    preparation happens here on the setup screen, so スタート still
    only switches the layout, starts the count-in and plays the video. */
-var PRESET2_VIDEO_SRC = "assets/dance2.mp4";
+var PRESET2_VIDEO_SRC = "memeshikute.mp4";
 function selectDance2Preset(){
   presetActive = true;
   setMode("video");
