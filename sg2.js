@@ -52,3 +52,127 @@ function onResult(){
 function init(){banner();setInterval(onResult,800);}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
+
+// --- 曲を自分で組み込む: 画面共有でダンサー骨格を取り込み、保存して判定に使う ---
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+var MAP=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28];
+function loadScript(src){return new Promise(function(res,rej){var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+function detector(){
+  if(window.__sgMoveNetP)return window.__sgMoveNetP;
+  var base="https://cdn.jsdelivr.net/npm/";
+  window.__sgMoveNetP=loadScript(base+"@tensorflow/tfjs-core@4.22.0/dist/tf-core.min.js")
+   .then(function(){return loadScript(base+"@tensorflow/tfjs-converter@4.22.0/dist/tf-converter.min.js");})
+   .then(function(){return loadScript(base+"@tensorflow/tfjs-backend-wasm@4.22.0/dist/tf-backend-wasm.min.js");})
+   .then(function(){tf.wasm.setWasmPaths(base+"@tensorflow/tfjs-backend-wasm@4.22.0/dist/");return tf.setBackend("wasm");})
+   .then(function(){return tf.ready();})
+   .then(function(){return loadScript(base+"@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js");})
+   .then(function(){return poseDetection.createDetector(poseDetection.SupportedModels.MoveNet,{modelType:poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING});});
+  return window.__sgMoveNetP;
+}
+function pts(poses,w,h){
+  if(!poses||!poses[0])return null;
+  return poses[0].keypoints.map(function(k){return [Math.round(k.x/w*1000)/1000,Math.round(k.y/h*1000)/1000,Math.round((k.score||0)*100)/100];});
+}
+function norm(p){
+  if(!p)return null;
+  var cx=(p[5][0]+p[6][0]+p[11][0]+p[12][0])/4, cy=(p[5][1]+p[6][1]+p[11][1]+p[12][1])/4;
+  var sc=Math.hypot(p[5][0]-p[6][0],p[5][1]-p[6][1])||0.1;
+  return p.map(function(q){return [(q[0]-cx)/sc,(q[1]-cy)/sc,q[2]];});
+}
+function sim(a,b){
+  a=norm(a);b=norm(b);if(!a||!b)return 0;
+  var idx=[5,6,7,8,9,10,11,12,13,14,15,16],sum=0,n=0;
+  idx.forEach(function(i){if(a[i][2]>0.3&&b[i][2]>0.3){sum+=Math.hypot(a[i][0]-b[i][0],a[i][1]-b[i][1]);n++;}});
+  if(!n)return 0;
+  return Math.max(0,Math.min(1,1-(sum/n)/1.2));
+}
+function ytId(u){var m=/(?:v=|youtu\.be\/|shorts\/)([A-Za-z0-9_-]{11})/.exec(u||"");return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(u||"")?u:"");}
+function panel(){
+  if($("sg2import"))return;
+  var box=document.createElement("div");box.id="sg2import";
+  box.style.cssText="margin:10px auto;max-width:720px;padding:14px;border-radius:14px;background:rgba(255,64,129,.10);border:1.5px solid rgba(255,64,129,.55);font-size:15px;line-height:1.7;text-align:left;";
+  box.innerHTML='<b>🎬 好きな曲を自分で組み込む</b><br>'+
+   '1. YouTubeでダンス動画を開いて再生する<br>'+
+   '2. ここに戻って「画面共有で取り込む」を押し、そのタブを選ぶ<br>'+
+   '3. 曲の最初から最後まで流したら「取り込み終了」<br>'+
+   '取り込んだ骨格はこの端末に保存され、その曲は骨格判定で遊べる。<br>'+
+   '<input id="sg2url" placeholder="YouTube URL" style="width:100%;padding:10px;border-radius:10px;margin:8px 0;">'+
+   '<button type="button" class="btn" id="sg2rec" style="width:100%;">画面共有で取り込む</button>'+
+   '<button type="button" class="btn" id="sg2play" style="width:100%;margin-top:8px;">取り込んだ曲で遊ぶ</button>'+
+   '<div id="sg2msg" style="margin-top:8px;"></div><div id="sg2stage"></div>';
+  var bar=$("sg2bar");
+  if(bar&&bar.parentNode)bar.parentNode.insertBefore(box,bar.nextSibling);else document.body.insertBefore(box,document.body.firstChild);
+  var recording=null;
+  $("sg2rec").addEventListener("click",function(){
+    var id=ytId($("sg2url").value.trim());
+    if(!id){$("sg2msg").textContent="YouTube URLを入れて。";return;}
+    if(recording){recording.stop();return;}
+    navigator.mediaDevices.getDisplayMedia({video:true,audio:false}).then(function(stream){
+      return detector().then(function(det){
+        var v=document.createElement("video");v.muted=true;v.playsInline=true;v.srcObject=stream;
+        v.style.cssText="width:100%;border-radius:12px;margin-top:8px;";
+        $("sg2stage").innerHTML="";$("sg2stage").appendChild(v);
+        return v.play().then(function(){
+          var frames=[],t0=performance.now(),busy=false,alive=true;
+          $("sg2rec").textContent="取り込み終了（"+id+"）";
+          $("sg2msg").textContent="取り込み中…動画を最初から流して。終わったら終了を押す。";
+          var timer=setInterval(function(){
+            if(busy||!alive)return;busy=true;
+            det.estimatePoses(v).then(function(poses){
+              var p=pts(poses,v.videoWidth||1,v.videoHeight||1);
+              if(p)frames.push([Math.round((performance.now()-t0)/100)/10,p]);
+              busy=false;
+            }).catch(function(){busy=false;});
+          },120);
+          recording={stop:function(){
+            alive=false;clearInterval(timer);stream.getTracks().forEach(function(t){t.stop();});
+            recording=null;$("sg2rec").textContent="画面共有で取り込む";
+            try{localStorage.setItem("sg2_song_"+id,JSON.stringify(frames));}catch(e){$("sg2msg").textContent="保存に失敗（容量不足かも）。短い曲で試して。";return;}
+            $("sg2msg").textContent="✅ 取り込み完了："+frames.length+"フレーム保存した。「取り込んだ曲で遊ぶ」を押して。";
+          }};
+        });
+      });
+    }).catch(function(e){$("sg2msg").textContent="画面共有ができなかった（"+e.message+"）。PCのChromeで試して。";});
+  });
+  $("sg2play").addEventListener("click",function(){
+    var id=ytId($("sg2url").value.trim());
+    var raw=id&&localStorage.getItem("sg2_song_"+id);
+    if(!raw){$("sg2msg").textContent="先に取り込んで。保存済みの曲がない。";return;}
+    var frames=JSON.parse(raw);
+    navigator.mediaDevices.getUserMedia({video:true,audio:false}).then(function(stream){
+      return detector().then(function(det){
+        var stage=$("sg2stage");stage.innerHTML="";
+        var ifr=document.createElement("iframe");
+        ifr.src="https://www.youtube.com/embed/"+id+"?autoplay=1&rel=0";
+        ifr.style.cssText="width:100%;aspect-ratio:16/9;border:0;border-radius:12px;";
+        ifr.allow="autoplay; encrypted-media";stage.appendChild(ifr);
+        var cam=document.createElement("video");cam.muted=true;cam.playsInline=true;cam.srcObject=stream;
+        cam.style.cssText="width:100%;border-radius:12px;margin-top:8px;transform:scaleX(-1);";
+        stage.appendChild(cam);
+        var score=document.createElement("div");
+        score.style.cssText="font-size:28px;font-weight:800;text-align:center;margin-top:8px;";
+        stage.appendChild(score);
+        cam.play();
+        var t0=performance.now(),total=0,n=0,busy=false;
+        var timer=setInterval(function(){
+          var t=(performance.now()-t0)/1000;
+          if(t>frames[frames.length-1][0]+2){clearInterval(timer);stream.getTracks().forEach(function(x){x.stop();});
+            score.textContent="結果：一致度 "+Math.round(total/Math.max(1,n)*100)+"%（"+n+"回判定）";return;}
+          if(busy)return;busy=true;
+          var target=frames[0][1];
+          for(var i=0;i<frames.length;i++){if(frames[i][0]<=t)target=frames[i][1];else break;}
+          det.estimatePoses(cam).then(function(poses){
+            var p=pts(poses,cam.videoWidth||1,cam.videoHeight||1);
+            if(p){var s=sim(p,target);total+=s;n++;
+              score.textContent=(s>0.75?"PERFECT":s>0.55?"GREAT":s>0.35?"GOOD":"MISS")+" 一致度"+Math.round(s*100)+"%";}
+            busy=false;
+          }).catch(function(){busy=false;});
+        },200);
+      });
+    }).catch(function(e){$("sg2msg").textContent="カメラが使えなかった（"+e.message+"）。";});
+  });
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",panel);else panel();
+})();
